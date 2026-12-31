@@ -385,6 +385,19 @@ fn one_turn(mut c: SelfCheck, mut s: State, mut p: PaletteWindow, mut panes: Vec
     if s.want_quit { return false }
     if !s.sandbox { Native.hide_keys(if p.visible && secret_question(s) { 1u64 } else { 0u64 }) }
     turn_follow(mut s, mut p, mut t)
+    if s.os is .Linux && !s.sandbox {
+        let run = if p.visible && is_showing(s) && !s.showing.over && !s.menu.open { s.showing.run } else { 0u64 }
+        if run > 0u64 {
+            let screen = text_from(73728u64) { mut out => Native.terminal_screen(run, mut out) }
+            if screen.len() > 0u64 && screen != s.showing.screen {
+                s.showing.screen = screen
+                s.dirty = true
+            }
+        } else {
+            let empty: Vec<u8> = []
+            let _ = Native.terminal_screen(0u64, mut empty)
+        }
+    }
     turn_draw(mut s, mut p, mut panes)
     let soon = !s.sandbox && poll_clipboard(mut s)
     let rest = turn_ms(s, p.visible)

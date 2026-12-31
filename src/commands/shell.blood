@@ -17,6 +17,7 @@ fn add_terminal_command(mut out: Vec<ResultItem>, s: State, typed: str) {
     let updater = wants_update && s.path_commands.contains("\nomarchy\n")
     if !updater && !s.path_commands.contains("\n$name\n") { return }
     let line = if updater { "omarchy update" } else { typed.clone() }
+    if s.jobs.any(|j| !j.over && j.shell.command == line) { return }
     if out.any(|r| if r.action is .RunInTerminal(cmd) { cmd == line } else { false }) { return }
     out.push(ResultItem {
         kind: .Command, title: line.clone(), payload: "terminal", action: .RunInTerminal(line)
@@ -72,9 +73,9 @@ pub fn shell_actions(s: State, item: ResultItem, sh: Shell) -> Vec<MenuItem> {
     if !item.confirm {
         if !(sh.printed is .Shown) { out.push(MenuItem { label: "Run and Show Output", act: .Run(.RunShell(with_output(sh, .Shown))) }) }
         if !(sh.printed is .Copied) { out.push(MenuItem { label: "Run and Copy Output", act: .Run(.RunShell(with_output(sh, .Copied))) }) }
-        out.push(MenuItem { label: "Run in Terminal", act: .Run(.RunInTerminal(sh.command.clone())), hint: if sh.typed { "⌘↩" } else { "" } })
+        out.push(MenuItem { label: "Run in Terminal", act: .Run(.RunInTerminal(sh.command.clone())), hint: if sh.typed || s.os is .Linux { "⌘↩" } else { "" } })
     }
-    out.push(MenuItem { label: "Copy Command", act: .Run(.Copy(sh.command.clone())), hint: if sh.typed { "" } else { "⌘↩" }, apart: true })
+    out.push(MenuItem { label: "Copy Command", act: .Run(.Copy(sh.command.clone())), hint: if sh.typed || (s.os is .Linux && !item.confirm) { "" } else { "⌘↩" }, apart: true })
     if sh.typed {
         out.push(MenuItem { label: "Save as Command", act: .Run(ask_command(sh.command)) })
         if s.lines.contains(sh.command) { out.push(MenuItem { label: "Forget This Command", act: .ForgetLine(sh.command.clone()) }) }

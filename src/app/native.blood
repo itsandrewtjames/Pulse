@@ -201,6 +201,7 @@ extern service Native {
     fn signin_stop() = "bloodcast_signin_stop"
     /// Start its program in its lock, with the folders that it needs, its own folder and what it is given, and the facts.
     fn talk_start(talk: u64, folders: [u8], parts: [u8], facts: [u8]) -> u64 = "bloodcast_talk_start"
+    fn terminal_screen(run: u64, mut out: [u8]) -> u64 = "bloodcast_terminal_screen"
     fn run_over() -> u64 = "bloodcast_run_over"
     fn run_size(run: u64) -> u64 = "bloodcast_run_size"
     fn run_read(run: u64, from: u64, mut out: [u8]) -> u64 = "bloodcast_run_read"
@@ -339,6 +340,7 @@ fn scrim_alpha(s: State) -> f32 {
 
 /// How far from the bottom the rows start to fade: over controls, or at the margin, and further up while more follow.
 fn rim_fade(s: State) -> f32 {
+    if live_terminal(s) { return 0.0 }
     if strip_h(s) == FOOTER_H { return FOOTER_H }
     let rest = list_end(s) + foot_h(s) - LIST_H - s.scroll
     EDGE + std.f32.max(0.0, std.f32.min(MORE_FADE, rest))
@@ -364,7 +366,7 @@ fn sync_glass(s: State, w: ui.Scene<Msg>) -> bool needs { Native } {
     let list_w = if s.setup.on { 0.0 } else if is_reading(s) { LOG_W } else if s.mode.has_preview() && s.results.len() > 0u64 && !previewing(s) { NARROW_W } else { WIN_W }
     let shape = shape_of(w)
     let drop = drop_of(w)
-    let edge: Vec<f32> = [HEADER_H, top_fade(s), if strip_h(s) == FOOTER_H { FOOTER_H / 2.0 } else { 0.0 }, list_w, EDGE, shape[0], shape[1], drop[0], drop[1], drop[2], drop[3], if is_bar(s) { 1.0 } else { 0.0 }, come_now(w)]
+    let edge: Vec<f32> = [HEADER_H, top_fade(s), if !live_terminal(s) && strip_h(s) == FOOTER_H { FOOTER_H / 2.0 } else { 0.0 }, list_w, EDGE, shape[0], shape[1], drop[0], drop[1], drop[2], drop[3], if is_bar(s) { 1.0 } else { 0.0 }, come_now(w)]
     for n in necks_of(s, w) { edge.push(n) }
     let glass = Native.glass_sync(scrim_alpha(s), rim_fade(s), edge, rects) == 1u64
     glass

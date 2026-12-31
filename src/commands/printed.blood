@@ -65,6 +65,7 @@ pub struct Showing {
     /// When it was started, on the clock that never goes back, or 0 when that is long ago.
     pub since: u64 = 0
     /// How many bytes it had printed at the last look, and the lines of them.
+    pub screen: str = ""
     pub size: u64 = 0
     pub lines: Vec<str> = []
     /// Lines before these are left out because there are too many.
@@ -227,6 +228,8 @@ pub fn take_text(mut s: State, text: str, size: u64, code: Option<u64>) {
     if code is .Some(c) {
         s.showing.over = true
         s.showing.code = c
+        if c == 130u64 && s.showing.screen.len() > 0u64 { s.showing.stops = 1u64 }
+        s.showing.screen = ""
         let run = s.showing.run
         s.runs.retain(|r| r.run != run)
     }
@@ -382,7 +385,8 @@ pub fn how_it_goes(job: Showing) -> str {
 pub fn add_jobs(mut out: Vec<ResultItem>, s: State, typed: str) {
     for i in 0..s.jobs.len() {
         let j = s.jobs[i]
-        let fit = if typed.len() == 0u64 { JOB_SCORE + i.to_i64() } else { best_score(typed, j.shell.name, "Command") }
+        let resume = s.os is .Linux && !j.over && eq_ci(typed, j.shell.command)
+        let fit = if typed.len() == 0u64 || resume { JOB_SCORE + i.to_i64() } else { best_score(typed, j.shell.name, "Command") }
         if fit <= 0 { continue }
         out.push(ResultItem { kind: .Command, title: j.shell.name.clone(), note: how_it_goes(j), payload: "terminal", action: .ShowRun(j.run), score: fit, section: if typed.len() == 0u64 { "Shell" } else { "Results" } })
     }

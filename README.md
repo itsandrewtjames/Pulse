@@ -8,7 +8,12 @@ A Blood launcher and Quick Chat for Omarchy, forked from [Bloodcast](https://git
 
 Press **Super+Space** or run `pulse`. Search for `themes`, `backgrounds`, `capture`, `sound settings` or `power menu` to open Omarchy’s own pickers and menus. When Omarchy Control is installed, Pulse also indexes available settings at startup. Selecting a setting opens its editor for review. Press Ctrl+K on a result for more actions. The launcher retains Bloodcast’s app and file search, calculator, clipboard history, commands, snippets and extensions.
 
-Type `omarchy update` and press **Enter** to run the updater in your terminal. Choose **Omarchy Update Menu** for other update options. Pulse also offers **Run in Terminal** for installed commands like `git status` and `omarchy theme list`. It reads executable names from PATH at startup. For pipes, quotes or redirection, prefix the command with `>`. In that mode **Enter** shows output in Pulse and **Ctrl+Enter** opens a terminal.
+Type `omarchy update` and press **Enter** to run it inside Pulse. Choose **Omarchy Update Menu** for the desktop menu. Pulse indexes executable names from PATH at startup. Try `git status` or `omarchy theme list`. Prefix shell expressions with `>` for pipes, quotes or redirection.
+
+- **Enter** runs a command in Pulse. **Ctrl+Enter** opens an external terminal from a command result. Use it for programs that need a larger screen, mouse input or a full terminal emulator.
+- Use arrow keys and Enter at prompts. **Esc** returns to search while the command keeps running. Select the running job to resume. **Shift+Esc** sends Escape to the program. **Ctrl+C** sends an interrupt. Keep Pulse running until important tasks finish.
+- When the command exits, search and copy the output or use **Ctrl+K** to run it again. Output for jobs that finish in the background stays available for ten minutes.
+- The 84-column, 21-row terminal also handles SSH results, saved shell commands and full-output scripts. Explicit copy, notification and inline result modes keep their existing behavior. Desktop applications and Omarchy’s graphical pickers open normally.
 
 Press **Super+K** or run `pulse keys` for live Hyprland keyboard and mouse bindings. Search by action or chord, such as `screenshot` or `super+k`. Use the arrow keys to move, Enter to copy the shortcut, Ctrl+R to refresh and Esc to close. The list updates on open and every two seconds while visible. It excludes hardware switch events and never runs the actions it previews.
 
@@ -21,7 +26,7 @@ Use **Alt+Q** (Option+Q) for Quick Chat after binding it below. Sign in once in 
 
 ## Build and install
 
-The Omarchy build targets Linux and Wayland with layer-shell. Use Blood 0.0.23, Clang 19 or newer, Wayland protocols, pkg-config, the Linux development libraries in [package.blood](package.blood), Python with PyGObject, GTK 4, gtk4-layer-shell, WebKitGTK 6, Node.js and npm. Quick Chat uses the system Codex CLI at `/usr/bin/codex` (tested with 0.180.0). The install script builds the Blood executable and extension runner and installs them with the chat assets and desktop entries under `~/.local`.
+The Omarchy build targets Linux and Wayland with layer-shell. Use Blood 0.0.23, Clang 19 or newer, libvterm, Wayland protocols, pkg-config, the Linux development libraries in [package.blood](package.blood), Python with PyGObject, GTK 4, gtk4-layer-shell, WebKitGTK 6, Node.js and npm. Quick Chat uses the system Codex CLI at `/usr/bin/codex` (tested with 0.180.0). The install script builds the Blood executable and extension runner and installs them with the chat assets and desktop entries under `~/.local`.
 
 ```sh
 git clone https://github.com/itsandrewtjames/Pulse

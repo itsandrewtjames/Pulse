@@ -279,12 +279,14 @@ test "a command of the user's own can show what it prints for once" {
 
 test "regular search offers installed commands and distinguishes the updater from its menu" {
     let s = line_desk()
+    s.os = .Linux
     s.path_commands = "\nomarchy\ngit\n"
     s.system = linux_system(Desk { tools: ["omarchy-menu"] })
     for q in ["omarchy update", "update omarchy", "update", "omarchy upd"] {
         update(mut s, .SetQuery(q.clone()))
         assert s.results[0].action == Action.RunInTerminal("omarchy update")
-        assert primary_label(s, s.results[0]) == "Run in Terminal"
+        assert primary_label(s, s.results[0]) == "Run in Pulse"
+        assert second_label(s, s.results[0]) == "Run in Terminal"
     }
     update(mut s, .SetQuery("omarchy update"))
     assert s.results.any(|r| r.title == "Omarchy Update Menu")
@@ -297,6 +299,16 @@ test "regular search offers installed commands and distinguishes the updater fro
         assert !s.results.any(|r| r.action is .RunInTerminal(_))
     }
     update(mut s, .SetQuery("git status"))
-    update(mut s, .ActivateSelected)
+    update(mut s, .SecondAction)
     assert s.action == Action.RunInTerminal("git status")
+    s.action = .None
+    update(mut s, .ActivateSelected)
+    let .RunShell(sh) = s.action.clone() else { return assert false }
+    assert sh.command == "git status" && sh.printed is .Shown
+    show_printed(mut s, sh, 17u64)
+    s.showing.screen = "ready"
+    update(mut s, .Back)
+    assert s.query == "" && s.results[0].action == Action.ShowRun(17u64)
+    update(mut s, .SetQuery("git status"))
+    assert s.results.any(|r| r.action == Action.ShowRun(17u64)) && !s.results.any(|r| r.action is .RunInTerminal(_))
 }

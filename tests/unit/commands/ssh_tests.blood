@@ -64,16 +64,17 @@ priv fn listed(s: State) -> str { std.text.join([r.title.clone() for r in s.resu
 test "typing ssh lists them, and Return connects" {
     let s = ssh_desk()
     assert !hosts_pending(s) && listed(s).starts_with("web-server, web, old box, nas") && s.results[0].note == "deploy@web.example.org" && s.results[3].note == "SSH"
-    assert primary_label(s, s.results[0]) == "Connect" && second_label(s, s.results[0]) == "Copy"
+    assert primary_label(s, s.results[0]) == "Connect" && second_label(s, s.results[0]) == "Run in Terminal"
     update(mut s, .ActivateSelected)
-    assert s.action == Action.RunInTerminal("ssh web-server")
+    let .RunShell(sh) = s.action else { return assert false }
+    assert sh.command == "ssh web-server" && sh.printed is .Shown
     s.action = .None
     update(mut s, .SetQuery("ssh old"))
     assert s.results[0].title == "old box" && s.results[0].action == Action.RunInTerminal("ssh 'old box'")
     update(mut s, .SetQuery("ssh deploy"))
     assert listed(s).starts_with("web-server, web")
     update(mut s, .OpenActions)
-    assert std.text.join([m.label.clone() for m in s.menu.items], ", ") == "Connect, Copy Command, Save as Command"
+    assert std.text.join([m.label.clone() for m in s.menu.items], ", ") == "Connect, Run and Copy Output, Run in Terminal, Copy Command, Save as Command"
 }
 
 test "any other computer can be typed" {

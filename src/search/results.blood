@@ -179,6 +179,8 @@ pub struct ResultItem {
 /// What Enter does with `item`. Texts are looked up only here: they can be long, and a copy of each in
 /// every result would be made on every key press.
 pub fn action_of(s: State, item: ResultItem) -> Action {
+    // Search and SSH rows open here. Explicit external-terminal menu actions bypass this.
+    if s.os is .Linux { if item.action is .RunInTerminal(line) { return .RunShell(typed_shell(line)) } }
     if item.kind is .File && s.mode is .Screenshots { return if s.can_paste { .PasteFile(item.payload.clone()) } else { .CopyFile(item.payload.clone()) } }
     if item.kind is .Clipboard {
         if s.clipboard.get_view(item.source) is .Some(c) {
@@ -338,6 +340,9 @@ priv fn add_commands(mut out: Vec<ResultItem>, s: State, f: Search) {
         let key = "cmd:${c.name}"
         let .Some(score) = rank(f, fit_score(f, s, c.name, if link { site_of(f.q, c.value) } else { c.value.clone() }), -10, key) else { continue }
         let action = begin(command_template(c), s.snippets, s.home)
+        if s.os is .Linux { if action is .RunShell(sh) {
+            if s.jobs.any(|j| !j.over && j.shell.command == sh.command && j.shell.name == sh.name) { continue }
+        } }
         add(mut out, ResultItem {
             kind: .Command, title: c.name.clone(), payload: if link { if action is .Ask(_) { "search" } else { "link" } } else if c.kind == "shell" { "terminal" } else { "external-link" }
             // What has to be asked comes first. Then the last answer needs confirming.

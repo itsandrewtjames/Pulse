@@ -684,6 +684,10 @@ fn draw(s: State, mut v: ui.View<Msg>) {
         return
     }
     let k = inks_of(s)
+    if live_terminal(s) {
+        draw_terminal(s, mut v, k)
+        return
+    }
     let clear = ui.Color.clear()
     let menu = s.menu.open && !s.menu.drops
     // How far what was opened last has come in, from 0 to 1. It counts up, as a spring can only start at rest.
@@ -771,3 +775,69 @@ fn draw(s: State, mut v: ui.View<Msg>) {
 }
 
 pub fn pin_label(s: State, item: ResultItem) -> str { if s.clipboard[item.source].pin > 0u64 { "Unpin" } else { "Pin" } }
+
+fn live_terminal(s: State) -> bool { s.os is .Linux && is_showing(s) && !s.showing.over && s.showing.screen.len() > 0u64 }
+
+priv fn terminal_color(rgb: str, fallback: ui.Color, light: Option<bool>) -> ui.Color {
+    if rgb == "------" { return fallback }
+    let .Some(c) = (try std.text.from_hex(rgb)).ok() else { return fallback }
+    // Terminal palettes sometimes use nearly invisible grays for prompt shortcuts.
+    if light is .Some(on_light) {
+        let level = (c[0].to_u64() * 3u64 + c[1].to_u64() * 6u64 + c[2].to_u64()) / 10u64
+        if (on_light && level > 150u64) || (!on_light && level < 110u64) { return fallback }
+    }
+    ui.Color.srgb(c[0], c[1], c[2], 1.0)
+}
+
+/// The PTY owns input until the command exits or the user goes back. No editable
+/// search field here: terminal input must never become a query or a saved line.
+priv fn draw_terminal(s: State, mut v: ui.View<Msg>, k: Inks) {
+    let font = ui.Font.sized(13.0, ui.FACE_MONO)
+    let title = ui.Font.sized(16.0, TYPE_TEXT)
+    let heading = v.style(ui.Style { font: title, color: .Some(k.ink) })
+    let background = ui.Color.from_rgb(s.pane.background, 1.0)
+    let accent = ui.Color.from_rgb(s.pane.accent, 1.0)
+    let dim = v.style(ui.Style { font: ui.Font.sized(12.0, TYPE_NOTE), color: .Some(k.quiet) })
+    v.stack("root", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+        v.key(ui.KeyIn.Escape, ui.Mods {}, .Back)
+        v.col("main", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: 20.0, right: 20.0, bottom: 14.0 } }) { mut v =>
+            v.col("header", ui.Box { w: .Fill, h: .Hug }) { mut v =>
+                v.row("search_row", ui.Box { w: .Fill, h: .Fixed { pt: 56.0 }, align: .Center, gap: 10.0 }) { mut v =>
+                    let back = v.style(unseen_style())
+                    draw_lead(s, mut v, back)
+                    v.text("command", fit(mut v, s.showing.shell.name, title, WIN_W - 186.0), heading)
+                    v.spacer("room", .Fill, .Hug)
+                    v.text("status", "Running", dim)
+                }
+            }
+            v.col("screen", ui.Box { w: .Fill, h: .Fixed { pt: 403.0 } }) { mut v =>
+                let rows = s.showing.screen.split("\n")
+                for i in 0..rows.len() {
+                    if i >= 21u64 { break }
+                    v.row_ix(i, ui.Box { w: .Fill, h: .Fixed { pt: 19.0 }, align: .Center }) { mut v =>
+                        let spans = rows[i].split("\t")
+                        for j in 0..spans.len() {
+                            let span = spans[j]
+                            if span.len() <= 13u64 { continue }
+                            let fg = terminal_color(span[1u64..7u64], k.title, if span[7u64..13u64] == "------" { .Some(k.light) } else { .None })
+                            let bg = terminal_color(span[7u64..13u64], background, .None)
+                            let reverse = span.starts_with("1")
+                            let cursor = span.starts_with("2")
+                            let ink = v.style(ui.Style { font, color: .Some(if cursor { background } else if reverse { bg } else { fg }) })
+                            let fill = v.style(ui.Style { bg: .Some(if cursor { accent } else if reverse { fg } else { bg }) })
+                            v.row_ix(j, ui.Box { w: .Hug, h: .Fill, align: .Center, style: fill }) { mut v =>
+                                v.text("span", span[13u64..], ink)
+                            }
+                        }
+                    }
+                }
+            }
+            v.row("keys", ui.Box { w: .Fill, h: .Fixed { pt: 26.0 }, align: .Center, gap: 24.0 }) { mut v =>
+                v.text("back", "Esc  Back to search", dim)
+                v.text("escape", "Shift+Esc  Send Esc", dim)
+                v.spacer("gap", .Fill, .Hug)
+                v.text("stop", "Ctrl+C  Interrupt", dim)
+            }
+        }
+    }
+}

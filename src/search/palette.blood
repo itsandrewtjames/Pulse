@@ -950,7 +950,7 @@ priv fn second_action(s: State, item: ResultItem) -> Action {
     if !(item.kind is .Command | .Fallback | .Bookmark) { return .None }
     match main {
         .Open(what) => if is_dictionary(item) { .None } else { .Copy(what.clone()) }
-        .RunShell(sh) => if runs_shortcut(sh) { open_shortcut(sh.name) } else if sh.typed { .RunInTerminal(sh.command.clone()) } else { .Copy(sh.command.clone()) }
+        .RunShell(sh) => if runs_shortcut(sh) { open_shortcut(sh.name) } else if sh.typed || (s.os is .Linux && sh.users && !item.confirm) { .RunInTerminal(sh.command.clone()) } else { .Copy(sh.command.clone()) }
         .RunInTerminal(line) => .Copy(line.clone())
         _ => .None
     }
@@ -1128,7 +1128,7 @@ pub fn primary_label(s: State, item: ResultItem) -> str {
             .AllowPaste | .Allow(_) => "Allow"
             .ShowRun(_) => "Show"
             .SaveNote { to, .. } => if to.len() == 0u64 { "Save" } else { "Add" }
-            .RunInTerminal(line) => if item.title == line { "Run in Terminal" } else { "Connect" }
+            .RunInTerminal(line) => if item.title == line { "Run in Pulse" } else { "Connect" }
             .Look { .. } => if s.mode is .Examples { "Try" } else { "Open" }
             .Get(_) => "Get"
             .Open(_) | .Go(_) | .OpenSettings | .OpenPage(_) | .ImportFile | .ShowLog => "Open"
@@ -1657,7 +1657,7 @@ pub fn update(mut s: State, move msg: Msg) {
                 return
             }
             // A command goes back to where it was typed, to be changed.
-            let typed = if is_showing(s) && s.showing.shell.typed { "> ${s.showing.shell.command}" } else { "" }
+            let typed = if is_showing(s) && s.showing.shell.typed && !live_terminal(s) { "> ${s.showing.shell.command}" } else { "" }
             s.query = ""
             if stepped_back(mut s) { return }
             enter(mut s, .All)

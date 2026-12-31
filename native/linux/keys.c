@@ -1,5 +1,6 @@
 // What the keys mean, the same for X11 and Wayland.
 #include "window.h"
+#include "terminal.h"
 #include <xkbcommon/xkbcommon-compose.h>
 #include <xkbcommon/xkbcommon.h>
 
@@ -156,6 +157,7 @@ static bool is_control(uint32_t sym) { return sym == XKB_KEY_Control_L || sym ==
 uint64_t bloodcast_holds_command(void) { return held_in && held_in->focused; }
 
 void bloodcast_press(Window *w, Keyboard *k, const Press *p) {
+    if (pulse_terminal_press(w, p)) return;
     held_in = is_control(p->sym) && !(p->mods & (MOD_SHIFT | MOD_ALT | MOD_SUPER)) ? w : NULL;
     if (bloodcast_recorded(p->mods, p->named ? p->named : p->letter >= 32 && p->letter < 0xF700 ? (int32_t)p->letter : 0)) return;
     if (!bloodcast_method_takes(w, k, p)) bloodcast_pressed(w, k, p);

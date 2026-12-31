@@ -1,6 +1,7 @@
 // Starting apps and commands, and telling of those that went wrong.
 #include "desktop.h"
 #include "window.h"
+#include "terminal.h"
 #include "wayland-protocols.h"
 #include <ctype.h>
 #include <dirent.h>
@@ -43,7 +44,7 @@ uint64_t bloodcast_run_failure(void) {
 }
 
 // What a run prints, kept in a file until Bloodcast drops it.
-typedef struct Kept { struct Kept *next; uint64_t run, cut; pid_t pid; int fd, code; bool over, told; } Kept;
+typedef struct Kept { struct Kept *next; uint64_t run, cut; pid_t pid; int fd, code; bool over, told; Terminal *terminal; } Kept;
 static Kept *all_kept;
 
 static Kept *kept_of(uint64_t run) {
@@ -97,6 +98,7 @@ void bloodcast_run_drop(uint64_t run) {
     for (Kept **at = &all_kept, *k; (k = *at); at = &k->next) {
         if (k->run != run) continue;
         *at = k->next;
+        pulse_terminal_close(k->terminal, false);
         close(k->fd);
         free(k);
         return;
@@ -119,6 +121,8 @@ static void ended(void *data) {
         // How an app fares later on is its own affair. One that gives up at once did not start.
         Kept *k = run->kept ? kept_of(run->number) : NULL;
         if (k) {
+            pulse_terminal_close(k->terminal, true);
+            k->terminal = NULL;
             k->over = true;
             k->code = code;
             bloodcast_wake_loop();
@@ -295,8 +299,11 @@ uint64_t bloodcast_follow_extension(int pid, int kept) {
 // With `keep` 1 its output is kept for `bloodcast_run_read`, with 2 its error messages too. It reads from `in`, or with -1
 // from nothing.
 static uint64_t spawn(char *const *argv, const char *folder, const char *unit, bool is_app, uint64_t keep, int in) {
-    int kept = keep ? unnamed_file() : -1;
+    // Mode 3 gives the child a controlling terminal. Only its rendered scrollback is kept.
+    int kept = keep == 3 ? memfd_create("pulse-output", MFD_CLOEXEC) : keep ? unnamed_file() : -1;
     if (keep && kept < 0) return 0;
+    Terminal *terminal = keep == 3 ? pulse_terminal_open(kept) : NULL;
+    if (keep == 3 && !terminal) { close(kept); return 0; }
     char *token = is_app ? bloodcast_front_token(unit) : NULL;
     size_t n = 0;
     while (environ[n]) n++;
@@ -304,7 +311,11 @@ static uint64_t spawn(char *const *argv, const char *folder, const char *unit, b
     char *words[2] = {};
     if (!env) abort();
     size_t k = 0;
-    for (size_t i = 0; i < n; i++) if (!ours(environ[i])) env[k++] = environ[i];
+    for (size_t i = 0; i < n; i++) if (!ours(environ[i]) && !(terminal && (!strncmp(environ[i], "TERM=", 5) || !strncmp(environ[i], "COLORTERM=", 10)))) env[k++] = environ[i];
+    if (terminal) {
+        env[k++] = "TERM=xterm-256color";
+        env[k++] = "COLORTERM=truecolor";
+    }
     if (token) {
         env[k++] = words[0] = bloodcast_format("DESKTOP_STARTUP_ID=%s", token);
         if (bloodcast_wl_places()) env[k++] = words[1] = bloodcast_format("XDG_ACTIVATION_TOKEN=%s", token);
@@ -320,12 +331,19 @@ static uint64_t spawn(char *const *argv, const char *folder, const char *unit, b
     posix_spawnattr_setsigmask(&how, &none);
     posix_spawnattr_setsigdefault(&how, &usual);
     posix_spawn_file_actions_init(&files);
-    if (in >= 0) posix_spawn_file_actions_adddup2(&files, in, STDIN_FILENO);
-    else posix_spawn_file_actions_addopen(&files, STDIN_FILENO, "/dev/null", O_RDONLY, 0);
-    if (keep) posix_spawn_file_actions_adddup2(&files, kept, STDOUT_FILENO);
-    else posix_spawn_file_actions_addopen(&files, STDOUT_FILENO, "/dev/null", O_WRONLY, 0);
-    if (keep == 2) posix_spawn_file_actions_adddup2(&files, kept, STDERR_FILENO);
-    else posix_spawn_file_actions_addopen(&files, STDERR_FILENO, "/dev/null", O_WRONLY, 0);
+    if (terminal) {
+        // After SETSID, opening the slave without O_NOCTTY assigns the controlling tty.
+        posix_spawn_file_actions_addopen(&files, STDIN_FILENO, pulse_terminal_slave(terminal), O_RDWR, 0);
+        posix_spawn_file_actions_adddup2(&files, STDIN_FILENO, STDOUT_FILENO);
+        posix_spawn_file_actions_adddup2(&files, STDIN_FILENO, STDERR_FILENO);
+    } else {
+        if (in >= 0) posix_spawn_file_actions_adddup2(&files, in, STDIN_FILENO);
+        else posix_spawn_file_actions_addopen(&files, STDIN_FILENO, "/dev/null", O_RDONLY, 0);
+        if (keep) posix_spawn_file_actions_adddup2(&files, kept, STDOUT_FILENO);
+        else posix_spawn_file_actions_addopen(&files, STDOUT_FILENO, "/dev/null", O_WRONLY, 0);
+        if (keep == 2) posix_spawn_file_actions_adddup2(&files, kept, STDERR_FILENO);
+        else posix_spawn_file_actions_addopen(&files, STDERR_FILENO, "/dev/null", O_WRONLY, 0);
+    }
     posix_spawn_file_actions_addchdir_np(&files, folder && access(folder, X_OK) == 0 ? folder : bloodcast_home());
     pid_t pid = 0;
     int bad = posix_spawnp(&pid, argv[0], &files, &how, argv, env);
@@ -336,12 +354,26 @@ static uint64_t spawn(char *const *argv, const char *folder, const char *unit, b
     free(words[1]);
     free(token);
     if (bad) {
+        pulse_terminal_close(terminal, false);
         if (kept >= 0) close(kept);
         return 0;
     }
     own_scope(pid, unit);
 
-    return follow(pid, (int)syscall(SYS_pidfd_open, pid, 0), kept, is_app);
+    int fd = (int)syscall(SYS_pidfd_open, pid, 0);
+    if (terminal && fd < 0) {
+        pulse_terminal_close(terminal, false);
+        close(kept);
+        kill(pid, SIGKILL);
+        while (waitpid(pid, NULL, 0) < 0 && errno == EINTR) {}
+        return 0;
+    }
+    uint64_t number = follow(pid, fd, kept, is_app);
+    if (terminal) {
+        kept_of(number)->terminal = terminal;
+        pulse_terminal_watch(terminal, number);
+    }
+    return number;
 }
 
 uint64_t bloodcast_spawn(char *const *argv, const char *folder, const char *unit, bool is_app) { return spawn(argv, folder, unit, is_app, 0, -1); }
