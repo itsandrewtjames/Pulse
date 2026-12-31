@@ -117,7 +117,7 @@ pub fn linux_system(d: Desk) -> Vec<SystemEntry> {
             ("Network", "setup.network", "DNS hostname", "wifi")
             ("Install", "install", "Apps packages", "file-text")
             ("Remove", "remove", "Uninstall packages", "file-text")
-            ("Updates", "update", "Upgrade packages", "refresh")
+            ("Update Menu", "update", "Updates Upgrade packages", "refresh")
             ("Power Menu", "system", "Session logout reboot sleep", "moon")
             ("Learn", "learn", "Help guides manuals", "book")
         ] {

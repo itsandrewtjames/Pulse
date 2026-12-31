@@ -243,6 +243,7 @@ pub struct State {
     pub row_lines: Vec<RowLine> = []
     /// The last of those that failed, and what was said about it.
     pub row_failed: Option<RowLine> = .None
+    pub path_commands: str = ""
     pub system: Vec<SystemEntry> = []
     pub clipboard: Vec<Clip> = []
     /// Which of them are on the disk, if the user wants that.
@@ -502,6 +503,7 @@ pub fn started(mut s: State, run: u64, name: str, doing: Doing) {
 fn load_all(mut s: State) needs { Native, std.sys.Fs, std.sys.Env } {
     s.home = home_dir()
     s.own_dir = config_dir()
+    if s.os is .Linux { s.path_commands = text_from(1048576u64) { mut out => Native.path_commands(mut out) } }
     s.apps = scan_apps(s)
     s.folders = scan_folders(s.os, s.home)
     s.system = builtin_system(s.os, if s.os is .Linux { this_desk() } else { Desk {} })
@@ -1126,7 +1128,7 @@ pub fn primary_label(s: State, item: ResultItem) -> str {
             .AllowPaste | .Allow(_) => "Allow"
             .ShowRun(_) => "Show"
             .SaveNote { to, .. } => if to.len() == 0u64 { "Save" } else { "Add" }
-            .RunInTerminal(_) => "Connect"
+            .RunInTerminal(line) => if item.title == line { "Run in Terminal" } else { "Connect" }
             .Look { .. } => if s.mode is .Examples { "Try" } else { "Open" }
             .Get(_) => "Get"
             .Open(_) | .Go(_) | .OpenSettings | .OpenPage(_) | .ImportFile | .ShowLog => "Open"

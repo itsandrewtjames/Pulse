@@ -276,3 +276,27 @@ test "a command of the user's own can show what it prints for once" {
     update(mut s, .OpenActions)
     assert !menu_labels(s).any(|l| l.starts_with("Run ") || l.starts_with("Run in"))
 }
+
+test "regular search offers installed commands and distinguishes the updater from its menu" {
+    let s = line_desk()
+    s.path_commands = "\nomarchy\ngit\n"
+    s.system = linux_system(Desk { tools: ["omarchy-menu"] })
+    for q in ["omarchy update", "update omarchy", "update", "omarchy upd"] {
+        update(mut s, .SetQuery(q.clone()))
+        assert s.results[0].action == Action.RunInTerminal("omarchy update")
+        assert primary_label(s, s.results[0]) == "Run in Terminal"
+    }
+    update(mut s, .SetQuery("omarchy update"))
+    assert s.results.any(|r| r.title == "Omarchy Update Menu")
+    for q in ["git status", "git diff --stat", "omarchy theme list"] {
+        update(mut s, .SetQuery(q.clone()))
+        assert s.results[0].action == Action.RunInTerminal(q.clone())
+    }
+    for q in ["gitt status", "git; ls", "git status | cat", "git status\nls", "git > file", "2 + 2"] {
+        update(mut s, .SetQuery(q.clone()))
+        assert !s.results.any(|r| r.action is .RunInTerminal(_))
+    }
+    update(mut s, .SetQuery("git status"))
+    update(mut s, .ActivateSelected)
+    assert s.action == Action.RunInTerminal("git status")
+}

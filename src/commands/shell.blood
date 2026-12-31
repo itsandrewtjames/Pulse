@@ -7,6 +7,23 @@ pub fn shell_line(typed: str) -> Option<str> {
     if t.starts_with(">") { .Some(t[1u64..].trim()) } else { .None }
 }
 
+/// Only simple command lines in regular search. Shell syntax requires explicit > mode.
+fn add_terminal_command(mut out: Vec<ResultItem>, s: State, typed: str) {
+    if typed.len() == 0u64 || s.path_commands.len() == 0u64 || !is_letter(typed.byte(0u64)) { return }
+    if whole_query(s).contains("\n") || !std.bytes.of_str(typed).all(|b| is_letter(b) || is_digit(b) || std.bytes.of_str(" ._+-/:=@,").any(|c| c == b)) { return }
+    let name = typed.split(" ")[0u64]
+    // The updater and the similarly named submenu are separate destinations.
+    let wants_update = eq_ci(typed, "update omarchy") || eq_ci(typed, "omarchy update") || eq_ci(typed, "update") || (typed.starts_with("omarchy up") && "omarchy update".starts_with(typed))
+    let updater = wants_update && s.path_commands.contains("\nomarchy\n")
+    if !updater && !s.path_commands.contains("\n$name\n") { return }
+    let line = if updater { "omarchy update" } else { typed.clone() }
+    if out.any(|r| if r.action is .RunInTerminal(cmd) { cmd == line } else { false }) { return }
+    out.push(ResultItem {
+        kind: .Command, title: line.clone(), payload: "terminal", action: .RunInTerminal(line)
+        score: if updater || typed == "omarchy-update" { 2500 } else { MEANT }, section: "Results"
+    })
+}
+
 /// Whether the search holds a command.
 pub fn is_typing_line(s: State) -> bool { s.mode is .All && !is_busy(s) && shell_line(s.query) is .Some(_) }
 

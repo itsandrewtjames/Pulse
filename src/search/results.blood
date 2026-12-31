@@ -871,6 +871,7 @@ pub fn rebuild(mut s: State) {
                 add_begun(mut out, s, asked, MEANT)
                 add_ports(mut out, asked, MEANT)
                 add_hosts(mut out, s, asked, MEANT)
+                add_terminal_command(mut out, s, typed)
                 add_awake(mut out, s, asked)
                 // Coffee has an "off" in it.
                 if ends_awake(asked) { out.retain(|r| !(r.action is .Carry(.KeepAwake(_)))) }

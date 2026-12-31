@@ -3,6 +3,7 @@
 #include "window.h"
 #include "wayland-protocols.h"
 #include <ctype.h>
+#include <dirent.h>
 #include <errno.h>
 #include "talk.h"
 #include <fcntl.h>
@@ -482,6 +483,34 @@ static void add_word(Words *w, char *word) {
 
 static void free_words(Words *w) {
     for (size_t i = 0; i < w->n; i++) free(w->words[i]);
+}
+
+// Snapshot executable names once. Searching should never start a shell or probe disks.
+uint64_t bloodcast_path_commands(uint8_t *out, size_t cap) {
+    const char *path = getenv("PATH");
+    if (!path || !cap) return 0;
+    char *copy = strdup(path), *rest = copy, *dir;
+    size_t used = 0;
+    out[used++] = '\n';
+    while ((dir = strsep(&rest, ":"))) {
+        if (*dir != '/') continue;
+        DIR *d = opendir(dir);
+        if (!d) continue;
+        struct dirent *entry;
+        while ((entry = readdir(d))) {
+            const char *name = entry->d_name;
+            size_t n = strlen(name);
+            if (n >= cap - used || strspn(name, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._+-") != n) continue;
+            struct stat st;
+            if (fstatat(dirfd(d), name, &st, 0) || !S_ISREG(st.st_mode) || faccessat(dirfd(d), name, X_OK, 0)) continue;
+            memcpy(out + used, name, n);
+            used += n;
+            out[used++] = '\n';
+        }
+        closedir(d);
+    }
+    free(copy);
+    return used;
 }
 
 bool bloodcast_in_path(const char *name) {

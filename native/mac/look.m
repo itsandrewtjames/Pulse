@@ -147,4 +147,5 @@ NSColor *bloodcast_on_accent(void) {
     _sign.contentTintColor = ink;
 }
 @end
+uint64_t bloodcast_path_commands(uint8_t *out, size_t cap) { return 0; }
 uint64_t bloodcast_control_catalog(uint8_t *out, size_t cap) { return 0; }

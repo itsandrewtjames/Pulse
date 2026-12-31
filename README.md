@@ -8,6 +8,8 @@ A Blood launcher and Quick Chat for Omarchy, forked from [Bloodcast](https://git
 
 Press **Super+Space** or run `pulse`. Search for `themes`, `backgrounds`, `capture`, `sound settings` or `power menu` to open Omarchy’s own pickers and menus. When Omarchy Control is installed, Pulse also indexes available settings at startup. Selecting a setting opens its editor for review. Press Ctrl+K on a result for more actions. The launcher retains Bloodcast’s app and file search, calculator, clipboard history, commands, snippets and extensions.
 
+Type `omarchy update` and press **Enter** to run the updater in your terminal. Choose **Omarchy Update Menu** for other update options. Pulse also offers **Run in Terminal** for installed commands like `git status` and `omarchy theme list`. It reads executable names from PATH at startup. For pipes, quotes or redirection, prefix the command with `>`. In that mode **Enter** shows output in Pulse and **Ctrl+Enter** opens a terminal.
+
 Press **Super+K** or run `pulse keys` for live Hyprland keyboard and mouse bindings. Search by action or chord, such as `screenshot` or `super+k`. Use the arrow keys to move, Enter to copy the shortcut, Ctrl+R to refresh and Esc to close. The list updates on open and every two seconds while visible. It excludes hardware switch events and never runs the actions it previews.
 
 Use **Alt+Q** (Option+Q) for Quick Chat after binding it below. Sign in once in your browser with ChatGPT or choose **Use device code**. If you close the browser early, open Quick Chat again and cancel to retry.
