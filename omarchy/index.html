@@ -4,7 +4,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    content="default-src 'none'; script-src 'self'; img-src data: blob:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'"
   />
   <title>Pulse</title>
   <link rel="stylesheet" href="chat.css" />
@@ -42,6 +42,14 @@
     <main id="main"></main>
     <div id="alert" role="alert" hidden></div>
     <footer hidden>
+      <div id="previews" class="images" aria-live="polite"></div>
+      <input
+        id="picker"
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        multiple
+        hidden
+      />
       <textarea
         id="input"
         rows="2"
@@ -51,6 +59,12 @@
         aria-label="Message"
       ></textarea>
       <div class="tools">
+        <button
+          id="attach"
+          title="Attach images (Ctrl+O)"
+          aria-label="Attach images"
+          data-icon="attach"
+        ></button>
         <button
           id="deep"
           aria-pressed="false"

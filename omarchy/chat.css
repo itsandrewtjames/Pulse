@@ -316,3 +316,58 @@ table {
     display: none;
   }
 }
+.images {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.images:not(:empty) {
+  margin-bottom: 8px;
+}
+.thumb {
+  position: relative;
+}
+.thumb img {
+  display: block;
+  width: 80px;
+  height: 64px;
+  object-fit: contain;
+  background: var(--background);
+  border: 1px solid var(--line);
+}
+article .thumb img {
+  width: 124px;
+  height: 90px;
+}
+.remove {
+  position: absolute;
+  top: 0;
+  right: 0;
+  background: var(--background);
+  min-width: 24px;
+  min-height: 24px;
+  padding: 3px;
+}
+.remove svg {
+  width: 16px;
+  height: 16px;
+}
+footer.dropping {
+  outline: 2px dashed var(--accent);
+  outline-offset: -6px;
+}
+@media (max-width: 420px) {
+  .thumb img {
+    width: 64px;
+    height: 56px;
+  }
+  .tools {
+    flex-wrap: wrap;
+  }
+  .tools button:not(#attach) svg {
+    display: none;
+  }
+  #attach svg {
+    display: block;
+  }
+}

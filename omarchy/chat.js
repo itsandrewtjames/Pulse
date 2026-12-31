@@ -4,6 +4,8 @@ const main = $("main"),
   input = $("input"),
   footer = document.querySelector("footer");
 const paths = {
+  attach:
+    "M20.5 11.5 12 20a6 6 0 0 1-8.5-8.5L13 2a4 4 0 0 1 5.7 5.7l-9.5 9.5a2 2 0 0 1-2.8-2.8L15 5.8",
   history: "M3 4v6h6 M3 10a9 9 0 1 1 2 8 M12 7v5l3 2",
   plus: "M5 12h14M12 5v14",
   close: "M6 6l12 12M6 18L18 6",
@@ -60,6 +62,139 @@ let chats = [],
   deep = false,
   temporary = false,
   code = "";
+const maxImages = 4;
+let pending = [];
+let reading = false;
+
+function images(parent, list, editable = false) {
+  parent.replaceChildren();
+  for (const image of list) {
+    const tile = el(parent, "div", "", "thumb");
+    const photo = el(tile, "img");
+    photo.alt = image.name;
+    photo.title = image.name;
+    photo.src = image.thumb;
+    if (editable)
+      button(
+        tile,
+        "Remove " + image.name,
+        () => {
+          pending = pending.filter((item) => item !== image);
+          error();
+          previews();
+          input.focus();
+        },
+        "close",
+        "remove",
+        true,
+      );
+  }
+}
+
+function previews() {
+  images($("previews"), pending, true);
+  input.placeholder = pending.length
+    ? "Ask about the image" + (pending.length > 1 ? "s…" : "…")
+    : "Ask anything…";
+  $("attach").disabled = reading || pending.length >= maxImages;
+  $("send").disabled = reading && !busy;
+}
+
+function clearDraft() {
+  input.value = "";
+  pending = [];
+  previews();
+}
+
+async function prepareImage(file) {
+  if (!["image/png", "image/jpeg", "image/webp"].includes(file.type))
+    throw Error("Choose a PNG, JPEG or WebP image.");
+  if (file.size > 20 * 1024 * 1024) throw Error("Choose an image under 20 MB.");
+  const photo = new Image();
+  const url = URL.createObjectURL(file);
+  try {
+    photo.src = url;
+    await photo.decode();
+    if (photo.naturalWidth * photo.naturalHeight > 48000000)
+      throw Error("Choose an image under 48 megapixels.");
+    // Redraw to strip metadata, apply orientation and bound request dimensions.
+    const canvas = document.createElement("canvas");
+    function scaled(limit) {
+      const scale = Math.min(
+        1,
+        limit / Math.max(photo.naturalWidth, photo.naturalHeight),
+      );
+      canvas.width = Math.max(1, Math.round(photo.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(photo.naturalHeight * scale));
+      canvas
+        .getContext("2d")
+        .drawImage(photo, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL("image/png");
+    }
+    const data = scaled(2400);
+    const thumb = scaled(180);
+    if (!data.startsWith("data:image/png;") || data.length > 24 * 1024 * 1024)
+      throw Error("Image is too large. Try a smaller one.");
+    const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+      b.toString(16).padStart(2, "0"),
+    ).join("");
+    return { id, name: file.name || "Clipboard image", thumb, data };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+async function attach(files) {
+  if (footer.hidden || !files.length || reading) return;
+  if (files.length + pending.length > maxImages)
+    return error("Attach up to four images per message.");
+  const draft = pending;
+  reading = true;
+  previews();
+  error();
+  try {
+    for (const file of files) draft.push(await prepareImage(file));
+  } catch (e) {
+    if (draft === pending)
+      error(
+        e instanceof DOMException
+          ? "Couldn’t read that image. Try another file."
+          : e.message,
+      );
+  } finally {
+    reading = false;
+    previews();
+    if (!footer.hidden) input.focus();
+  }
+}
+
+$("attach").onclick = () => $("picker").click();
+$("picker").onchange = (e) => {
+  const files = Array.from(e.target.files);
+  e.target.value = "";
+  attach(files);
+};
+document.addEventListener("paste", (e) => {
+  if (!footer.hidden && e.clipboardData?.files.length) {
+    e.preventDefault();
+    attach(Array.from(e.clipboardData.files));
+  }
+});
+document.addEventListener("dragover", (e) => {
+  if (!footer.hidden && Array.from(e.dataTransfer.types).includes("Files")) {
+    e.preventDefault();
+    footer.classList.add("dropping");
+  }
+});
+document.addEventListener("dragleave", (e) => {
+  if (!e.relatedTarget) footer.classList.remove("dropping");
+});
+document.addEventListener("drop", (e) => {
+  e.preventDefault();
+  footer.classList.remove("dropping");
+  attach(Array.from(e.dataTransfer.files));
+});
+
 function save() {
   post("save", { chats });
 }
@@ -71,7 +206,7 @@ function fresh() {
   if (busy) return;
   current = null;
   temporary = false;
-  input.value = "";
+  clearDraft();
   view = "chat";
   error();
   render();
@@ -165,7 +300,7 @@ function historyView() {
         continue;
       const row = el(list, "div", "", "row");
       const open = button(row, item.title, () => {
-        if (current !== item) input.value = "";
+        if (current !== item) clearDraft();
         current = item;
         temporary = false;
         view = "chat";
@@ -221,7 +356,10 @@ function historyView() {
             "Delete",
             () => {
               chats = chats.filter((c) => c !== item);
-              if (current === item) current = null;
+              if (current === item) {
+                current = null;
+                clearDraft();
+              }
               save();
               filter.oninput();
             },
@@ -254,7 +392,10 @@ function message(m, i) {
         ),
       ALLOWED_ATTR: [],
     });
-  } else el(article, "div", m.content);
+  } else {
+    if (m.images?.length) images(el(article, "div", "", "images"), m.images);
+    if (m.content) el(article, "div", m.content);
+  }
   for (const block of article.querySelectorAll("pre")) {
     const copyCode = button(
       article,
@@ -268,15 +409,17 @@ function message(m, i) {
     block.after(copyCode);
   }
   const actions = el(article, "div", "", "actions");
-  const copy = button(
-    actions,
-    "Copy",
-    () => {
-      post("copy", { text: m.content });
-      copy.textContent = "Copied";
-    },
-    "copy",
-  );
+  if (m.content) {
+    const copy = button(
+      actions,
+      "Copy",
+      () => {
+        post("copy", { text: m.content });
+        copy.textContent = "Copied";
+      },
+      "copy",
+    );
+  }
   if (!busy && signed && i === current.messages.length - 1) {
     button(actions, "Retry", () => ask(ai ? i - 1 : i), "retry");
     if (!ai)
@@ -285,6 +428,8 @@ function message(m, i) {
         "Edit",
         () => {
           input.value = m.content;
+          pending = [...(m.images || [])];
+          previews();
           input.focus();
         },
         "edit",
@@ -363,14 +508,21 @@ function render() {
   if (!footer.hidden) input.focus();
 }
 function ask(index) {
-  if (busy || !signed) return;
+  if (busy || reading || !signed) return;
   if (index === undefined) {
     const text = input.value.trim();
-    if (!text) return;
-    current ??= { title: text.split("\n")[0].slice(0, 80), messages: [] };
+    if (!text && !pending.length) return;
+    current ??= {
+      title: (text || pending[0].name).split("\n")[0].slice(0, 80),
+      messages: [],
+    };
     if (current.messages.at(-1)?.role === "user") current.messages.pop();
-    current.messages.push({ role: "user", content: text });
-    input.value = "";
+    current.messages.push({
+      role: "user",
+      content: text,
+      ...(pending.length ? { images: pending } : {}),
+    });
+    clearDraft();
   }
   const context =
     index === undefined
@@ -383,9 +535,29 @@ function ask(index) {
   busy = "ask";
   error();
   render();
-  post("ask", { messages: context.slice(-41), deep });
+  // Bound the bridge payload too, especially for a long temporary chat.
+  const recent = context.slice(-41);
+  const messages = recent.map(({ role, content }) => ({ role, content }));
+  let room = maxImages;
+  for (let i = recent.length - 1; i >= 0 && room; i--) {
+    const list = recent[i].images;
+    if (!list) continue;
+    if (list.length > room) break;
+    messages[i].images = list.map(({ id, data }) => ({ id, data }));
+    room -= list.length;
+  }
+  if (!messages.at(-1).content)
+    messages.at(-1).content = "Describe the attached images.";
+  post("ask", { messages, deep });
 }
 function receive(data) {
+  if (data.saved) {
+    for (const chat of chats)
+      for (const m of chat.messages)
+        for (const image of m.images || [])
+          if (data.saved.includes(image.id)) delete image.data;
+    return;
+  }
   if (data.theme)
     for (const [k, v] of Object.entries(data.theme))
       document.documentElement.style.setProperty("--" + k, v);
@@ -459,6 +631,11 @@ input.onkeydown = (e) => {
   }
 };
 document.onkeydown = (e) => {
+  if (e.ctrlKey && e.key.toLowerCase() === "o" && !footer.hidden) {
+    e.preventDefault();
+    $("attach").click();
+    return;
+  }
   if (
     e.ctrlKey &&
     e.shiftKey &&

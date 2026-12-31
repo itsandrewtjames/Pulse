@@ -1,14 +1,16 @@
 """Pulse's Wayland host. No HTTP listener, browser profile or shared Codex home."""
 
+import base64
 import ctypes
 import json
 import os
-from pathlib import Path
 import re
 import signal
-import sys
 import subprocess as sp
+import sys
+import tempfile
 import threading
+from pathlib import Path
 
 import gi
 
@@ -17,7 +19,8 @@ gi.require_version("Gdk", "4.0")
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gtk4LayerShell", "1.0")
 gi.require_version("WebKit", "6.0")
-from gi.repository import Gdk, Gio, GLib, Gtk, Gtk4LayerShell as Layer, WebKit
+from gi.repository import Gdk, Gio, GLib, Gtk, WebKit
+from gi.repository import Gtk4LayerShell as Layer
 
 ROOT = Path(__file__).resolve().parent
 STATE = Path(os.getenv("XDG_STATE_HOME") or Path.home() / ".local/state")
@@ -69,8 +72,71 @@ def read_theme():
     return values
 
 
-def request(messages, deep):
-    transcript = "\n".join(json.dumps(m, ensure_ascii=False) for m in messages)
+MAX_IMAGES = 4
+
+
+def image_path(image):
+    key = image.get("id", "")
+    if not re.fullmatch("[a-f0-9]{32}", key):
+        raise ValueError("Invalid image reference")
+    return DATA / "images" / (key + ".png")
+
+
+def image_bytes(image):
+    url = image.get("data", "")
+    prefix = "data:image/png;base64,"
+    if not url.startswith(prefix) or len(url) > 24 * 1024 * 1024:
+        raise ValueError("Invalid image")
+    raw = base64.b64decode(url[len(prefix) :], validate=True)
+    if not raw.startswith(b"\x89PNG\r\n\x1a\n") or len(raw) < 24:
+        raise ValueError("Invalid PNG")
+    if not all(0 < int.from_bytes(raw[i : i + 4], "big") <= 2400 for i in (16, 20)):
+        raise ValueError("Invalid image dimensions")
+    return raw
+
+
+def save_chats(chats):
+    # Keep full images out of the history file and out of subsequent UI loads.
+    keep = set()
+    folder = DATA / "images"
+    for chat in chats:
+        for message in chat["messages"]:
+            for image in message.get("images", []):
+                path = image_path(image)
+                keep.add(path)
+                if "data" in image:
+                    folder.mkdir(mode=0o700, exist_ok=True)
+                    if not path.exists():
+                        raw = image_bytes(image)
+                        temp = path.with_suffix(".new")
+                        temp.write_bytes(raw)
+                        temp.replace(path)
+                    del image["data"]
+    temp = DATA / "history.new"
+    temp.write_text(json.dumps(chats, ensure_ascii=False))
+    temp.replace(DATA / "history.json")
+    # Only after the new history is committed can deleted chats lose their files.
+    for path in folder.glob("*.png"):
+        if path not in keep and re.fullmatch("[a-f0-9]{32}", path.stem):
+            path.unlink(missing_ok=True)
+    return [path.stem for path in keep]
+
+
+def request(messages, deep, folder=None):
+    # Match images to turns without putting base64 into Blood's text budget.
+    turns = [{"role": m["role"], "content": m["content"]} for m in messages]
+    images = []
+    for turn, message in zip(reversed(turns), reversed(messages)):
+        if turn["role"] != "user" or not message.get("images"):
+            continue
+        group = message["images"]
+        if len(group) > MAX_IMAGES:
+            raise ValueError("Too many images")
+        if len(images) + len(group) > MAX_IMAGES:
+            break
+        images[0:0] = group
+        turn["images"] = len(group)
+    transcript = "\n".join(json.dumps(m, ensure_ascii=False) for m in turns)
     prompt = sp.run(
         [BINARY, "--chat-context"],
         input=transcript,
@@ -103,6 +169,25 @@ def request(messages, deep):
         'history.persistence="none"',
         "-",
     ]
+    if images:
+        # Blood may have trimmed older pairs from the beginning of this chat.
+        count = sum(
+            json.loads(line).get("images", 0) for line in prompt.split("\n")[1:] if line
+        )
+        flags = []
+        for image in images[len(images) - count :]:
+            path = image_path(image)
+            if "data" in image:
+                path = Path(folder) / path.name
+                path.write_bytes(image_bytes(image))
+            elif not path.is_file():
+                raise ValueError("Missing attachment")
+            flags.extend(["--image", str(path)])
+        args[2:2] = flags
+        prompt = (
+            "Images are attached in conversation order. Each images field counts the images for that message.\n"
+            + prompt
+        )
     return args, prompt
 
 
@@ -116,6 +201,7 @@ class Overlay(Gtk.Application):
         )
         self.window = None
         self.job = None
+        self.files = None
         self.watches = []
         self.ready = False
         self.generation = 0
@@ -142,6 +228,8 @@ class Overlay(Gtk.Application):
         manager = web.get_user_content_manager()
         manager.register_script_message_handler("pulse", None)
         manager.connect("script-message-received::pulse", self.handle)
+        if self.mode == "chat":
+            web.connect("run-file-chooser", self.choose_images)
         web.connect("context-menu", lambda *_: True)
         web.connect("decide-policy", self.navigation)
         color = Gdk.RGBA()
@@ -154,17 +242,18 @@ class Overlay(Gtk.Application):
         web.grab_focus()
 
     def navigation(self, web, decision, kind):
-        if kind in (
+        if kind not in (
             WebKit.PolicyDecisionType.NAVIGATION_ACTION,
             WebKit.PolicyDecisionType.NEW_WINDOW_ACTION,
         ):
-            if (
-                decision.get_navigation_action().get_request().get_uri()
-                != (ROOT / self.page).as_uri()
-            ):
-                decision.ignore()
-                return True
-        return False
+            return False
+        if (
+            decision.get_navigation_action().get_request().get_uri()
+            == (ROOT / self.page).as_uri()
+        ):
+            return False
+        decision.ignore()
+        return True
 
     def watch(self):
         for monitor in self.watches:
@@ -196,6 +285,36 @@ class Overlay(Gtk.Application):
 
 
 class Chat(Overlay):
+    def choose_images(self, web, request):
+        # A layer-shell overlay otherwise stays above the system file picker.
+        dialog = Gtk.FileDialog(title="Attach images")
+        pictures = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES)
+        if pictures and Path(pictures).is_dir():
+            dialog.set_initial_folder(Gio.File.new_for_path(pictures))
+        formats = Gtk.FileFilter()
+        formats.set_name("Images")
+        for mime in ("image/png", "image/jpeg", "image/webp"):
+            formats.add_mime_type(mime)
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        filters.append(formats)
+        dialog.set_filters(filters)
+
+        def picked(dialog, result):
+            try:
+                paths = [
+                    file.get_path() for file in dialog.open_multiple_finish(result)
+                ]
+                request.select_files([p for p in paths if p])
+            except GLib.Error:
+                request.cancel()
+            finally:
+                self.window.present()
+                web.grab_focus()
+
+        self.window.set_visible(False)
+        dialog.open_multiple(None, None, picked)
+        return True
+
     def status(self):
         result = sp.run(
             [CODEX, "login", "status"],
@@ -204,6 +323,7 @@ class Chat(Overlay):
             capture_output=True,
             text=True,
             timeout=8,
+            check=False,
         )
         return result.returncode == 0
 
@@ -212,12 +332,25 @@ class Chat(Overlay):
         if self.job and self.job.poll() is None:
             os.killpg(self.job.pid, signal.SIGTERM)
         self.job = None
+        if self.files:
+            self.files.cleanup()
+            self.files = None
 
     def start(self, action, data):
         if self.job:
             return
+        files = tempfile.TemporaryDirectory(
+            prefix="pulse-", dir=os.getenv("XDG_RUNTIME_DIR")
+        )
         if action == "ask":
-            args, prompt = request(data["messages"], data.get("deep"))
+            try:
+                args, prompt = request(data["messages"], data.get("deep"), files.name)
+            except (OSError, ValueError):
+                files.cleanup()
+                self.emit_ui(
+                    error="Couldn’t load an image. Edit the message and attach it again."
+                )
+                return
         else:
             args = [CODEX, "logout" if action == "logout" else "login"]
             if action == "device":
@@ -226,16 +359,21 @@ class Chat(Overlay):
         self.authenticating = action != "ask"
         if action == "login":
             self.window.set_visible(False)
-        self.job = proc = sp.Popen(
-            args,
-            env=environment(),
-            cwd=DATA / "empty",
-            start_new_session=True,
-            stdin=sp.PIPE,
-            stdout=sp.PIPE,
-            text=True,
-            stderr=sp.DEVNULL if prompt else sp.STDOUT,
-        )
+        try:
+            self.job = proc = sp.Popen(
+                args,
+                env=environment(),
+                cwd=DATA / "empty",
+                start_new_session=True,
+                stdin=sp.PIPE,
+                stdout=sp.PIPE,
+                text=True,
+                stderr=sp.DEVNULL if prompt else sp.STDOUT,
+            )
+        except OSError:
+            files.cleanup()
+            raise
+        self.files = files
         token = self.generation
 
         def work():
@@ -243,7 +381,7 @@ class Chat(Overlay):
                 if prompt:
                     reply = proc.communicate(prompt, timeout=300)[0].strip()
                     if not proc.returncode and reply:
-                        GLib.idle_add(self.finish, token, dict(reply=reply))
+                        GLib.idle_add(self.finish, token, {"reply": reply})
                         return
                     message = (
                         "No reply. Check your connection or sign in again, then retry."
@@ -255,14 +393,14 @@ class Chat(Overlay):
                         if action == "device" and code:
                             GLib.idle_add(self.device, token, code[0])
                     if proc.wait() == 0:
-                        GLib.idle_add(self.finish, token, dict(signed=self.status()))
+                        GLib.idle_add(self.finish, token, {"signed": self.status()})
                         return
                     message = "Sign-in changed or expired. Try again with ChatGPT or a device code."
             except (OSError, sp.SubprocessError):
                 proc.kill()
                 proc.wait()
                 message = "Request timed out. Try again."
-            GLib.idle_add(self.finish, token, dict(error=message))
+            GLib.idle_add(self.finish, token, {"error": message})
 
         threading.Thread(target=work, daemon=True).start()
 
@@ -273,6 +411,8 @@ class Chat(Overlay):
     def finish(self, token, result):
         if token == self.generation:
             self.job = None
+            self.files.cleanup()
+            self.files = None
             if "signed" in result or ("error" in result and self.authenticating):
                 self.window.present()
             self.emit_ui(**result)
@@ -297,9 +437,7 @@ class Chat(Overlay):
                     signed=self.status(),
                 )
             elif action == "save":
-                temp = DATA / "history.new"
-                temp.write_text(json.dumps(data["chats"], ensure_ascii=False))
-                temp.replace(DATA / "history.json")
+                self.emit_ui(saved=save_chats(data["chats"]))
             elif action in ("login", "device", "logout", "ask"):
                 self.start(action, data)
             elif action == "openDevice":
