@@ -1044,7 +1044,7 @@ static void show_panel(Window *w) {
     measure(w);
     if (!w->placed) {
         w->x = roundf((own->room_w - w->w_pt) / 2);
-        w->y = roundf((own->room_h - w->h_pt) / 4);
+        w->y = roundf((own->room_h - w->h_pt) / 2);
     }
     fit(w);
     if (w->gpu) bloodcast_gpu_before_show(w->gpu);

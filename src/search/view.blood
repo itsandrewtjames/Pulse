@@ -373,6 +373,11 @@ fn palette_moved(room: ui.Rect, x: f32, y: f32) -> Away {
 }
 
 priv fn usual_place(room: ui.Rect) -> (f32, f32) {
+    // Center the Linux launcher in logical display coordinates. Drag offsets
+    // and the double-click reset share this origin.
+    if this_os() is .Linux {
+        return (std.f32.round(room.x + (room.w - WIN_W) / 2.0), std.f32.round(room.y + (room.h - WIN_H) / 2.0))
+    }
     // A small display has no room for the usual gap above.
     let y = room.y + room.h - room.h * 0.12 - WIN_H
     (std.f32.round(room.x + (room.w - WIN_W) / 2.0), std.f32.round(if y < room.y + 8.0 { room.y + 8.0 } else { y }))
