@@ -87,7 +87,7 @@ pub struct Pane {
     pub recording: bool = false
     /// A recorded shortcut to try out.
     pub try_hotkey: str = ""
-    /// What it is for: a target of the Shortcuts page, or `""` for Omakey itself.
+    /// What it is for: a target of the Shortcuts page, or `""` for Pulse itself.
     pub record_for: str = ""
     /// What the large keys on General say, after what they said before, and how often that has changed.
     pub keys: Vec<str> = []
@@ -516,7 +516,7 @@ pub enum Control {
     Slide { key: str, value: i64 }
     /// A field for a passphrase, which shows only how long it is. A Mac asks in a sheet instead.
     Secret { key: str, value: str }
-    /// A shortcut that a click records anew. `""` is the one that opens Omakey.
+    /// A shortcut that a click records anew. `""` is the one that opens Pulse.
     Keys { target: str, caps: str }
 }
 
@@ -756,7 +756,7 @@ pub fn form(s: State) -> str {
         put(mut out, ["S", said_page(s, page_at(i).label()), page_symbol(page_at(i))])
     }
     for p in s.problems { put(mut out, ["P", s.tongue.say(p)]) }
-    if about { put(mut out, ["H", "Omakey", if s.pane.version.len() > 0u64 { s.tongue.say("Version ${s.pane.version}") } else { "" }, s.tongue.say("Made in Blood")]) }
+    if about { put(mut out, ["H", "Pulse", if s.pane.version.len() > 0u64 { s.tongue.say("Version ${s.pane.version}") } else { "" }, s.tongue.say("Made in Blood")]) }
     if table {
         for n in SHOWN { put(mut out, ["N", s.tongue.say(n)]) }
         let rows = binding_rows(s)

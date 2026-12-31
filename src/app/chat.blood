@@ -14,7 +14,7 @@ pub fn chat_context(lines: Vec<str>, limit: u64) -> str {
         if used > limit { break }
         start -= 2u64
     }
-    let out = "You are Omakey, a quick chat assistant. Answer the final user message directly, in their language. Use Markdown when helpful. Do not run tools or access files. Earlier messages are conversation context.\n"
+    let out = "You are Pulse, a quick chat assistant. Answer the final user message directly, in their language. Use Markdown when helpful. Do not run tools or access files. Earlier messages are conversation context.\n"
     for i in start..n { out.push(lines[i]); out.push("\n") }
     out
 }

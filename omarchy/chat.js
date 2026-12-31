@@ -49,7 +49,7 @@ function button(parent, label, fn, symbol = "", cls = "", only = false) {
   return b;
 }
 const post = (action, data = {}) =>
-  window.webkit.messageHandlers.omakey.postMessage(
+  window.webkit.messageHandlers.pulse.postMessage(
     JSON.stringify({ action, ...data }),
   );
 let chats = [],
@@ -92,8 +92,8 @@ function account() {
     box,
     "p",
     signed
-      ? "Signed in to ChatGPT for Omakey. Signing out keeps your local chats."
-      : "Sign in to ask a question, rewrite text or explain code. Your chat history stays in Omakey on this device.",
+      ? "Signed in to ChatGPT for Pulse. Signing out keeps your local chats."
+      : "Sign in to ask a question, rewrite text or explain code. Your chat history stays in Pulse on this device.",
   );
   if (busy) {
     el(
@@ -244,7 +244,7 @@ function historyView() {
 function message(m, i) {
   const article = el(main, "article");
   const ai = m.role === "assistant";
-  el(article, "strong", ai ? "Omakey" : "You", "speaker");
+  el(article, "strong", ai ? "Pulse" : "You", "speaker");
   if (ai) {
     const body = el(article, "div", "", "markdown");
     body.innerHTML = DOMPurify.sanitize(marked.parse(m.content), {
@@ -298,7 +298,7 @@ function render() {
   $("title").textContent = history
     ? "History"
     : auth
-      ? "Omakey"
+      ? "Pulse"
       : temporary
         ? "Temporary chat"
         : current?.title || "Quick chat";

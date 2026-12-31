@@ -262,13 +262,13 @@ pub fn remember_copy(mut s: State, text: str) {
     if s.mode is .Clipboard && s.clipboard.any(|c| !c.files && c.text == text) { return }
     // It looks as it did when it was chosen from the history.
     let was = s.clipboard.find_index(|c| c.style != 0u64 && c.text == text)
-    if was is .Some(i) { update(mut s, .StyledCaptured { text: text.clone(), from: "Omakey", style: s.clipboard[i].style, bytes: s.clipboard[i].style_bytes }) } else { update(mut s, .ClipboardCaptured { text: text.clone(), from: "Omakey" }) }
+    if was is .Some(i) { update(mut s, .StyledCaptured { text: text.clone(), from: "Pulse", style: s.clipboard[i].style, bytes: s.clipboard[i].style_bytes }) } else { update(mut s, .ClipboardCaptured { text: text.clone(), from: "Pulse" }) }
 }
 
 /// The same for the files at `paths`.
 pub fn remember_files(mut s: State, paths: str) {
     if !s.prefs.clipboard || s.paused || (s.mode is .Clipboard && s.clipboard.any(|c| c.files && c.text == paths)) { return }
-    update(mut s, .FilesCaptured { paths: paths.clone(), from: "Omakey" })
+    update(mut s, .FilesCaptured { paths: paths.clone(), from: "Pulse" })
 }
 
 /// Forget all copies but the pinned ones.

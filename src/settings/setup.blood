@@ -216,7 +216,7 @@ pub fn setup_title(s: State) -> str {
 
 pub fn setup_line(s: State) -> str {
     match s.setup.step {
-        0 => if s.by_hand { "In your desktop’s settings, add a shortcut that runs “omakey toggle”" } else if s.setup.refused.len() > 0u64 { "${said_keys(s, s.setup.refused)} is taken. Choose another" } else { "It opens Omakey from anywhere" }
+        0 => if s.by_hand { "In your desktop’s settings, add a shortcut that runs “pulse toggle”" } else if s.setup.refused.len() > 0u64 { "${said_keys(s, s.setup.refused)} is taken. Choose another" } else { "It opens Pulse from anywhere" }
         1 => "You can change all of this in Settings"
         _ => "Or type anything"
     }

@@ -1,4 +1,4 @@
-"""Omakey's Wayland host. No HTTP listener, browser profile or shared Codex home."""
+"""Pulse's Wayland host. No HTTP listener, browser profile or shared Codex home."""
 
 import ctypes
 import json
@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import signal
+import sys
 import subprocess as sp
 import threading
 
@@ -20,13 +21,13 @@ from gi.repository import Gdk, Gio, GLib, Gtk, Gtk4LayerShell as Layer, WebKit
 
 ROOT = Path(__file__).resolve().parent
 STATE = Path(os.getenv("XDG_STATE_HOME") or Path.home() / ".local/state")
-DATA = STATE / "omakey/chat"
+DATA = STATE / "pulse/chat"
 THEME = STATE / "omarchy/current/theme/colors.toml"
 SHELL = (
     Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config") / "omarchy/shell.toml"
 )
 CODEX = "/usr/bin/codex"
-BINARY = ROOT.parent.parent / "bin/omakey"
+BINARY = ROOT.parent.parent / "bin/pulse"
 
 
 def environment():
@@ -105,9 +106,14 @@ def request(messages, deep):
     return args, prompt
 
 
-class Chat(Gtk.Application):
+class Overlay(Gtk.Application):
+    mode = "chat"
+    page = "index.html"
+
     def __init__(self):
-        super().__init__(application_id="io.github.itsandrewtjames.Omakey.Chat")
+        super().__init__(
+            application_id="io.github.itsandrewtjames.Pulse." + self.mode.title()
+        )
         self.window = None
         self.job = None
         self.watches = []
@@ -123,26 +129,26 @@ class Chat(Gtk.Application):
                 self.web.grab_focus()
                 self.emit_ui(focus=True, theme=read_theme())
             return
-        self.window = w = Gtk.ApplicationWindow(application=self, title="Omakey")
+        self.window = w = Gtk.ApplicationWindow(application=self, title="Pulse")
         w.set_decorated(False)
         w.set_default_size(760, 540)
         Layer.init_for_window(w)
-        Layer.set_namespace(w, "omakey-chat")
+        Layer.set_namespace(w, "pulse-" + self.mode)
         Layer.set_layer(w, Layer.Layer.OVERLAY)
         Layer.set_keyboard_mode(w, Layer.KeyboardMode.EXCLUSIVE)
         self.web = web = WebKit.WebView(
             network_session=WebKit.NetworkSession.new_ephemeral()
         )
         manager = web.get_user_content_manager()
-        manager.register_script_message_handler("omakey", None)
-        manager.connect("script-message-received::omakey", self.handle)
+        manager.register_script_message_handler("pulse", None)
+        manager.connect("script-message-received::pulse", self.handle)
         web.connect("context-menu", lambda *_: True)
         web.connect("decide-policy", self.navigation)
         color = Gdk.RGBA()
         color.parse(read_theme().get("background", "#1a1b26"))
         web.set_background_color(color)
         w.set_child(web)
-        web.load_uri((ROOT / "index.html").as_uri())
+        web.load_uri((ROOT / self.page).as_uri())
         self.watch()
         w.present()
         web.grab_focus()
@@ -154,7 +160,7 @@ class Chat(Gtk.Application):
         ):
             if (
                 decision.get_navigation_action().get_request().get_uri()
-                != (ROOT / "index.html").as_uri()
+                != (ROOT / self.page).as_uri()
             ):
                 decision.ignore()
                 return True
@@ -188,6 +194,8 @@ class Chat(Gtk.Application):
                 "receive(" + json.dumps(data) + ")", -1, None, None, None
             )
 
+
+class Chat(Overlay):
     def status(self):
         result = sp.run(
             [CODEX, "login", "status"],
@@ -321,7 +329,7 @@ class Chat(Gtk.Application):
                 return
             self.window.present()
             self.emit_ui(
-                error="Could not access Omakey data or Codex. Check the installation and retry."
+                error="Could not access Pulse data or Codex. Check the installation and retry."
             )
 
     def do_shutdown(self):
@@ -329,8 +337,104 @@ class Chat(Gtk.Application):
         Gtk.Application.do_shutdown(self)
 
 
+def bindings():
+    raw = sp.check_output(["hyprctl", "-j", "binds"], timeout=3, stderr=sp.DEVNULL)
+    records = sp.check_output([BINARY, "--preview-bindings"], input=raw, timeout=3)
+    return json.loads(records)
+
+
+def label_keys(rows):
+    # Resolve code: bindings against the current GDK keymap on the UI thread.
+    display = Gdk.Display.get_default()
+    aliases = {}
+    names = Path("/usr/share/omarchy-platform/key-names")
+    if names.is_file():
+        for line in names.read_text().splitlines():
+            fields = line.split()
+            if len(fields) == 2:
+                aliases[fields[0]] = fields[1]
+    for row in rows:
+        if not row["key"]:
+            ok, _, keys = display.map_keycode(row["code"])
+            row["key"] = (
+                Gdk.keyval_name(keys[0]) if ok else None
+            ) or f"Code {row['code']}"
+        row["label"] = aliases.get(row["key"], row["key"])
+    return rows
+
+
+class Keys(Overlay):
+    mode = "keys"
+    page = "keys.html"
+    refreshing = False
+    previous = None
+    timer = None
+
+    def handle(self, manager, value):
+        data = json.loads(value.to_string())
+        action = data["action"]
+        if action == "ready":
+            self.ready = True
+            self.emit_ui(theme=read_theme(), focus=True)
+            self.refresh()
+        elif action == "refresh":
+            self.refresh()
+        elif action == "copy":
+            self.window.get_clipboard().set(data["text"])
+        elif action == "hide":
+            self.window.set_visible(False)
+
+    def do_activate(self):
+        if self.timer:
+            GLib.source_remove(self.timer)
+            self.timer = None
+        super().do_activate()
+        if self.window.get_visible():
+            if self.ready:
+                self.refresh()
+            # Hyprland emits no socket event for individual runtime binds.
+            self.timer = GLib.timeout_add_seconds(2, self.tick)
+
+    def tick(self):
+        if not self.window.get_visible():
+            self.timer = None
+            return False
+        self.refresh(False)
+        return True
+
+    def refresh(self, force=True):
+        if self.refreshing:
+            return
+        self.refreshing = True
+
+        def read():
+            try:
+                rows = bindings()
+            except (ValueError, OSError, sp.SubprocessError):
+                rows = None
+            GLib.idle_add(self.loaded, rows, force)
+
+        threading.Thread(target=read, daemon=True).start()
+
+    def loaded(self, rows, force):
+        self.refreshing = False
+        if rows is None:
+            self.previous = None
+            self.emit_ui(
+                error="Couldn’t read Hyprland shortcuts. Check your session and try again."
+            )
+            return
+        rows = label_keys(rows)
+        if force or rows != self.previous:
+            self.emit_ui(bindings=rows)
+        self.previous = rows
+
+
 if __name__ == "__main__":
     os.umask(0o077)
-    for folder in (DATA, DATA / "codex", DATA / "empty"):
-        folder.mkdir(exist_ok=True, parents=True, mode=0o700)
-    Chat().run([])
+    if sys.argv[1:] == ["keys"]:
+        Keys().run([])
+    else:
+        for folder in (DATA, DATA / "codex", DATA / "empty"):
+            folder.mkdir(exist_ok=True, parents=True, mode=0o700)
+        Chat().run([])

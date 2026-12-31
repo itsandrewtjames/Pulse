@@ -13,7 +13,7 @@ pub struct Desk {
 /// Every tool that a command below starts with.
 pub const TOOLS: Vec<str> = [
     "bluetoothctl", "cinnamon-session-quit", "dbus-send", "gio", "gnome-session-quit", "gsettings", "gtklock", "hyprctl", "hyprlock", "i3-msg", "i3lock", "kscreen-doctor", "ktrash5", "ktrash6", "labwc"
-    "loginctl", "lxqt-leave", "mate-session-save", "niri", "nmcli", "plasma-apply-colorscheme", "slock", "swaylock", "swaymsg", "systemctl", "udisksctl", "waylock", "xdg-open", "xfce4-session-logout"
+    "loginctl", "lxqt-leave", "mate-session-save", "niri", "nmcli", "omarchy-control", "omarchy-menu", "plasma-apply-colorscheme", "slock", "swaylock", "swaymsg", "systemctl", "udisksctl", "waylock", "xdg-open", "xfce4-session-logout"
     "xflock4", "xsecurelock", "xset"
 ]
 
@@ -93,7 +93,42 @@ pub fn linux_system(d: Desk) -> Vec<SystemEntry> {
     offer(mut out, d, SystemEntry { name: "Sleep", symbol: "moon" }, [("systemctl", "systemctl suspend"), ("loginctl", "loginctl suspend")])
     offer(mut out, d, SystemEntry { name: "Sleep Displays", symbol: "monitor" }, dim)
     let dark = SystemEntry { name: "Toggle Dark Mode", symbol: "contrast" }
-    if d.is("kde") { offer_switch(mut out, d, dark, "plasma-apply-colorscheme", IS_DARK_KDE, DARK_KDE) } else if !(d.is("xfce") || d.is("mate") || d.is("x-cinnamon") || d.is("lxqt")) { offer_switch(mut out, d, dark, "gsettings", IS_DARK_GNOME, DARK_GNOME) }
+    if d.tools.contains("omarchy-menu") {
+        // Hand off to the desktop's own pickers and confirmation dialogs.
+        for route in [
+            ("Themes", "appearance.theme", "Colors style theme picker", "contrast")
+            ("Backgrounds", "appearance.background", "Wallpaper image", "monitor")
+            ("Fonts", "appearance.font", "Type typography", "sliders")
+            ("Appearance", "appearance", "Icons branding layout", "contrast")
+            ("Menu Bar", "appearance.top-bar", "Bar widgets", "sliders")
+            ("Dock", "appearance.dock", "Pinned apps", "sliders")
+            ("Windows", "appearance.windows", "Corners gaps transparency", "windows")
+            ("Capture", "trigger.capture", "Screenshot screen recording", "monitor")
+            ("Share", "trigger.share", "Files upload", "file-text")
+            ("Reminders", "trigger.reminder", "Reminder timer", "timer")
+            ("Hardware", "trigger.hardware", "GPU mirror display touchpad", "monitor")
+            ("Toggles", "trigger.toggle", "Switches", "sliders")
+            ("Setup", "setup", "Configure settings", "sliders")
+            ("Plugins", "setup.plugin", "Extensions shell", "sliders")
+            ("Default Apps", "setup.default", "Browser terminal editor", "sliders")
+            ("Keyboard", "setup.keyboard", "Layout input", "keyboard")
+            ("Region", "setup.region", "Language locale", "sliders")
+            ("Security", "setup.security", "Privacy", "lock")
+            ("Network", "setup.network", "DNS hostname", "wifi")
+            ("Install", "install", "Apps packages", "file-text")
+            ("Remove", "remove", "Uninstall packages", "file-text")
+            ("Updates", "update", "Upgrade packages", "refresh")
+            ("Power Menu", "system", "Session logout reboot sleep", "moon")
+            ("Learn", "learn", "Help guides manuals", "book")
+        ] {
+            out.push(SystemEntry { name: "Omarchy ${route.0}", symbol: route.3.clone(), words: route.2.clone(), command: "omarchy-menu summon ${route.1}" })
+        }
+    } else if d.is("kde") { offer_switch(mut out, d, dark, "plasma-apply-colorscheme", IS_DARK_KDE, DARK_KDE) } else if !(d.is("xfce") || d.is("mate") || d.is("x-cinnamon") || d.is("lxqt")) { offer_switch(mut out, d, dark, "gsettings", IS_DARK_GNOME, DARK_GNOME) }
+    if d.tools.contains("omarchy-control") {
+        for page in [("Sound", "sound", "Audio output input speakers microphone"), ("Displays", "displays", "Monitors resolution scale"), ("Network", "network", "Wi-Fi Bluetooth connections"), ("Power", "power", "Battery charging"), ("Input", "input", "Mouse keyboard trackpad")] {
+            out.push(SystemEntry { name: "${page.0} Settings", words: "Omarchy ${page.2}", symbol: "sliders", command: "omarchy-control open --page ${page.1}" })
+        }
+    }
     offer_switch(mut out, d, SystemEntry { name: "Toggle Wi-Fi", symbol: "wifi" }, "nmcli", IS_WIFI, WIFI)
     offer_switch(mut out, d, SystemEntry { name: "Toggle Bluetooth", symbol: "bluetooth" }, "bluetoothctl", IS_BLUETOOTH, BLUETOOTH)
     out.push(SystemEntry { name: "Show Desktop", deed: .Some(.ShowDesktop), symbol: "monitor" })
@@ -119,4 +154,31 @@ pub fn this_desk() -> Desk needs { std.sys.Fs, std.sys.Env } {
     let tools: Vec<str> = []
     for t in TOOLS { for f in folders { if f.starts_with("/") && (std.sys.Fs.exists(std.path.join(f, t)) ?? false) { tools.push(t.clone()); break } } }
     Desk { names, wayland: (std.sys.Env.var("WAYLAND_DISPLAY") ?? "").len() > 0u64, tools }
+}
+
+/// Control publishes machine-specific settings. Opening a result focuses its
+/// editor. Neither indexing nor opening a setting applies a change.
+priv fn read_control(text: str) -> Vec<SystemEntry> fails { std.json.Bad } {
+    let out: Vec<SystemEntry> = []
+    let docs = std.json.Cursor.new(text)
+    let .Some(list) = docs.next_doc()? else { return out }
+    while list.next_elem()? is .Some(item) {
+        if !(item.opt_bool("available")? ?? false) || (item.opt_str("type")? ?? "") == "action" { continue }
+        let id = item.opt_str("id")? ?? ""
+        let name = item.opt_str("label")? ?? ""
+        if id.len() == 0u64 || name.len() == 0u64 { continue }
+        let section = item.opt_str("section")? ?? ""
+        let page = item.opt_str("page")? ?? ""
+        out.push(SystemEntry { name, control_id: id, words: "Omarchy $section $page", symbol: "/usr/share/applications/omarchy-control.desktop" })
+    }
+    out
+}
+
+fn add_control_settings(mut entries: Vec<SystemEntry>) needs { Native } {
+    let bytes = Vec.filled<u8>(1048576u64, 0u8)
+    let n = Native.control_catalog(mut bytes)
+    if n == 0u64 { return }
+    let text = std.text.from_utf8_slice(bytes.view_of()[0u64..n]) ?? ""
+    let settings = try { read_control(text)? } catch { std.json.Bad { .. } => { return } }
+    for entry in settings { entries.push(entry.clone()) }
 }

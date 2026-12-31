@@ -189,3 +189,9 @@ void bloodcast_keep_time(uint64_t on) {
     dbus_message_iter_close_container(&all, &list);
     bloodcast_ask(bloodcast_bus(), call, 5000, holds, NULL);
 }
+
+// A missing Control installation must not keep the launcher from starting.
+uint64_t bloodcast_control_catalog(uint8_t *out, size_t cap) {
+    return cap && tool((char *)out, cap, "/usr/bin/omarchy-control catalog --json")
+        ? strlen((char *)out) : 0;
+}

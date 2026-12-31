@@ -4,8 +4,8 @@
 /// getting the new version is up to the user, on the releases page.
 namespace bloodcast
 
-pub const RELEASES_URL: str = "https://github.com/itsandrewtjames/Omakey/releases"
-const LATEST_URL: str = "https://api.github.com/repos/itsandrewtjames/Omakey/releases/latest"
+pub const RELEASES_URL: str = "https://github.com/itsandrewtjames/Pulse/releases"
+const LATEST_URL: str = "https://api.github.com/repos/itsandrewtjames/Pulse/releases/latest"
 /// How long to wait before asking again, in seconds: after an answer, and after none came.
 pub const ASK_EVERY_S: i64 = 14400
 pub const ASK_AGAIN_S: i64 = 3600
@@ -109,7 +109,7 @@ pub fn heard_latest(mut s: State, answer: str, now: i64) {
 /// What Settings says about it.
 pub fn news_line(s: State) -> str {
     let newer = newer_version(s)
-    if newer.len() > 0u64 { return "Omakey $newer is out" }
+    if newer.len() > 0u64 { return "Pulse $newer is out" }
     if !s.prefs.updates { return "New versions" }
     if s.news.asking { return "Checking…" }
     if s.news.failed { return "Could not reach GitHub. Trying again within the hour" }

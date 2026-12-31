@@ -450,7 +450,7 @@ uint64_t HOST(set_visible)(uint64_t handle, uint64_t visible) {
     // It has a look at the screen before the window is on it.
     if (visible && !bloodcast_gpu_of(w)) {
         // An empty box that keeps the keyboard would be worse than nothing.
-        static const char text[] = "Omakey can't draw. This computer has no driver for OpenGL ES 3, which Mesa brings";
+        static const char text[] = "Pulse can't draw. This computer has no driver for OpenGL ES 3, which Mesa brings";
         bloodcast_tell((const uint8_t *)text, sizeof text - 1);
         return 0;
     }

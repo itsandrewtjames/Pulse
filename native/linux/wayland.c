@@ -117,7 +117,7 @@ static void on_catcher(void *data, struct zwlr_layer_surface_v1 *layer, uint32_t
     zwlr_layer_surface_v1_ack_configure(layer, at);
     if (!width || !height) return;
     if (!clear) {
-        int fd = memfd_create("omakey-clear", MFD_CLOEXEC);
+        int fd = memfd_create("pulse-clear", MFD_CLOEXEC);
         if (fd < 0 || ftruncate(fd, 4)) { if (fd >= 0) close(fd); return; }
         struct wl_shm_pool *pool = wl_shm_create_pool(shm, fd, 4);
         clear = wl_shm_pool_create_buffer(pool, 0, 1, 1, 4, WL_SHM_FORMAT_ARGB8888);
@@ -139,7 +139,7 @@ static void open_catchers(void) {
         Catcher *c = &catchers[catcher_count++];
         c->surface = wl_compositor_create_surface(compositor);
         c->viewport = wp_viewporter_get_viewport(viewporter, c->surface);
-        c->layer = zwlr_layer_shell_v1_get_layer_surface(layer_shell, c->surface, outputs[i].output, insists ? ZWLR_LAYER_SHELL_V1_LAYER_TOP : ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM, "omakey-around");
+        c->layer = zwlr_layer_shell_v1_get_layer_surface(layer_shell, c->surface, outputs[i].output, insists ? ZWLR_LAYER_SHELL_V1_LAYER_TOP : ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM, "pulse-around");
         zwlr_layer_surface_v1_add_listener(c->layer, &catcher_events, c);
         zwlr_layer_surface_v1_set_anchor(c->layer, ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP | ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM | ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT | ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT);
         zwlr_layer_surface_v1_set_exclusive_zone(c->layer, -1);
@@ -826,7 +826,7 @@ static void find_output(Window *w) {
         Catcher probe = { .surface = wl_compositor_create_surface(compositor) };
         probe_stage = AWAY;
         wl_surface_add_listener(probe.surface, &probe_events, NULL);
-        probe.layer = zwlr_layer_shell_v1_get_layer_surface(layer_shell, probe.surface, NULL, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY, "omakey-around");
+        probe.layer = zwlr_layer_shell_v1_get_layer_surface(layer_shell, probe.surface, NULL, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY, "pulse-around");
         zwlr_layer_surface_v1_add_listener(probe.layer, &catcher_events, &probe);
         zwlr_layer_surface_v1_set_size(probe.layer, 1, 1);
         wl_surface_commit(probe.surface);
@@ -847,7 +847,7 @@ static void find_output(Window *w) {
 static void open_layer(Window *w) {
     WlWindow *own = w->own;
     find_output(w);
-    own->layer = zwlr_layer_shell_v1_get_layer_surface(layer_shell, own->surface, own->output, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY, "omakey");
+    own->layer = zwlr_layer_shell_v1_get_layer_surface(layer_shell, own->surface, own->output, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY, "pulse");
     zwlr_layer_surface_v1_add_listener(own->layer, &layer_events, w);
     // Places count from the edge of the whole display. How much of it a bar takes is told, but not on which side.
     zwlr_layer_surface_v1_set_exclusive_zone(own->layer, -1);
@@ -1066,7 +1066,7 @@ static void show_top(Window *w) {
     own->top = xdg_surface_get_toplevel(own->xdg);
     xdg_toplevel_add_listener(own->top, &top_events, w);
     xdg_toplevel_set_title(own->top, w->title);
-    xdg_toplevel_set_app_id(own->top, "omakey");
+    xdg_toplevel_set_app_id(own->top, "pulse");
     fit(w);
     if (w->gpu) bloodcast_gpu_before_show(w->gpu);
     wl_surface_commit(own->surface);

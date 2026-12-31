@@ -51,7 +51,7 @@ priv fn can_try(s: State, typed: str) -> bool {
 
 /// An app that runs, for `quit safari`.
 priv fn app_to_quit(s: State) -> str {
-    for a in s.apps { if a.name != "Finder" && a.name != "Omakey" && is_running(s.running, a.path, a.place.len() > 0u64) { return a.name.clone() } }
+    for a in s.apps { if a.name != "Finder" && a.name != "Pulse" && is_running(s.running, a.path, a.place.len() > 0u64) { return a.name.clone() } }
     ""
 }
 
@@ -88,7 +88,7 @@ pub fn add_examples(mut out: Vec<ResultItem>, s: State, f: Search) {
         item.score = -1
         add(mut out, move item)
     }
-    add(mut out, ResultItem { kind: .Command, title: "Omakey Guide", note: "Everything it can do, on GitHub", payload: "book", action: .Open(GUIDE_URL), section: "More", score: -1 })
+    add(mut out, ResultItem { kind: .Command, title: "Pulse Guide", note: "Everything it can do, on GitHub", payload: "book", action: .Open(GUIDE_URL), section: "More", score: -1 })
 }
 
 /// Whether to show this view to somebody new, who has not found it.

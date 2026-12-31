@@ -1,7 +1,7 @@
 // The short videos in What's New. Each has a still picture, which is its first frame: that is small and comes first, and is all
 // there is until a click for who asked for less motion. Both come from the release on GitHub, once.
 //
-// The desktop's own GStreamer decodes them, in a process beside Omakey that ends with the film. It hands its pictures
+// The desktop's own GStreamer decodes them, in a process beside Pulse that ends with the film. It hands its pictures
 // over in memory that both have, and gpu.c lays them between the words and the glass on top of them.
 #define _GNU_SOURCE
 #include "glass.h"
@@ -31,10 +31,10 @@ uint64_t bloodcast_open(uint64_t as_text, const uint8_t *bytes, size_t len);
 #define FILMS 8
 // How long after no answer it asks again.
 #define AGAIN 30000000000u
-// Pictures that a film and Omakey have in common: one on its way to the screen, one that waits, one being made.
+// Pictures that a film and Pulse have in common: one on its way to the screen, one that waits, one being made.
 #define TURNS 3
 
-// What Omakey tells a film, besides the number of a picture that it is done with, and what the film may answer.
+// What Pulse tells a film, besides the number of a picture that it is done with, and what the film may answer.
 enum { GO = 'g', STAY = 's', NEVER = 'n' };
 
 typedef struct {
@@ -73,7 +73,7 @@ static bool name_of(const char *url, char out[88], char tag[88]) {
 // Where its file of `type` is kept after the first time. Each release has a folder of its own there.
 static char *place_of(const char *url, const char *type) {
     char name[88], tag[88];
-    return name_of(url, name, tag) ? bloodcast_format("%s/omakey/news/%s/%s.%s", bloodcast_cache_home(), tag, name, type) : NULL;
+    return name_of(url, name, tag) ? bloodcast_format("%s/pulse/news/%s/%s.%s", bloodcast_cache_home(), tag, name, type) : NULL;
 }
 
 static void fetch(const char *url, const char *type, void (*done)(Text *, void *)) {
@@ -164,7 +164,7 @@ static void play(Film *f, const char *file) {
     posix_spawn_file_actions_init(&files);
     posix_spawn_file_actions_adddup2(&files, ends[1], 0);
     posix_spawn_file_actions_adddup2(&files, fd, 1);
-    char *argv[] = { "omakey", "--film", (char *)file, wide, high, NULL };
+    char *argv[] = { "pulse", "--film", (char *)file, wide, high, NULL };
     bool ok = posix_spawn(&f->pid, "/proc/self/exe", &files, NULL, argv, environ) == 0;
     posix_spawn_file_actions_destroy(&files);
     close(ends[1]), close(fd);
@@ -446,7 +446,7 @@ static bool load(void) {
 
 static struct { bool goes, taken[TURNS]; } now;
 
-// Takes what Omakey says, for `ms` at most, or until it says something below 0. Without Omakey there is no film.
+// Takes what Pulse says, for `ms` at most, or until it says something below 0. Without Pulse there is no film.
 static void obey(int ms) {
     uint8_t said[16];
     struct pollfd more = { 0, POLLIN, 0 };

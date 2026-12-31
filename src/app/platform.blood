@@ -18,12 +18,12 @@ pub fn Os.pick(o: Os, mac: str, linux: str) -> str { if o is .Linux { linux.clon
 pub fn Os.own_dir(o: Os, home: str, xdg: str) -> str {
     if !(o is .Linux) { return if home.len() == 0u64 { "" } else { std.path.join(home, ".bloodcast") } }
     // A relative one is to be ignored.
-    if xdg.starts_with("/") { return std.path.join(xdg, "omakey") }
-    if home.len() == 0u64 { "" } else { std.path.join(home, ".config/omakey") }
+    if xdg.starts_with("/") { return std.path.join(xdg, "pulse-launcher") }
+    if home.len() == 0u64 { "" } else { std.path.join(home, ".config/pulse-launcher") }
 }
 
 /// The same folder in a sentence.
-pub fn Os.own_folder(o: Os) -> str { o.pick("~/.bloodcast", "~/.config/omakey") }
+pub fn Os.own_folder(o: Os) -> str { o.pick("~/.bloodcast", "~/.config/pulse-launcher") }
 
 /// What to call a file manager.
 pub fn Os.show_label(o: Os) -> str { o.pick("Show in Finder", "Show in Files") }

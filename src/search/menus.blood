@@ -43,14 +43,14 @@ pub fn menu_choice_at(n: u64) -> Option<MenuChoice> {
 }
 
 /// Rows are lines of number, key, modifiers and words. An empty line is a separator.
-pub const APP_ROWS: str = "5\t0\t0\tAbout Omakey\n\n4\t44\t1\tSettings\n\n"
-pub const HELP_ROWS: str = "7\t0\t0\tOmakey Guide\n"
+pub const APP_ROWS: str = "5\t0\t0\tAbout Pulse\n\n4\t44\t1\tSettings\n\n"
+pub const HELP_ROWS: str = "7\t0\t0\tPulse Guide\n"
 
 pub fn icon_rows(s: State) -> str {
     let (key, mods) = menu_key(s.prefs.hotkey)
     let pause = if !s.prefs.clipboard { "" } else if s.paused { "9\t0\t0\tResume Clipboard History\n\n" } else { "9\t0\t0\tPause Clipboard History\n\n" }
     let own = s.os.pick("1", "8")
-    "1\t$key\t$mods\tOpen Omakey\n2\t0\t0\tClipboard History\n10\t0\t0\tFiles\n11\t0\t0\tScreenshots\n3\t0\t0\tSnippets\n12\t0\t0\tEmoji & Symbols\n\n${if s.awake == 0 { "" } else { "13\t0\t0\tStop Keeping Awake\n" }}${pause}4\t44\t$own\tSettings\n\n6\t113\t$own\tQuit Omakey\n"
+    "1\t$key\t$mods\tOpen Pulse\n2\t0\t0\tClipboard History\n10\t0\t0\tFiles\n11\t0\t0\tScreenshots\n3\t0\t0\tSnippets\n12\t0\t0\tEmoji & Symbols\n\n${if s.awake == 0 { "" } else { "13\t0\t0\tStop Keeping Awake\n" }}${pause}4\t44\t$own\tSettings\n\n6\t113\t$own\tQuit Pulse\n"
 }
 
 /// `rows` in the user's language.

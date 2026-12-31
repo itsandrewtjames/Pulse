@@ -506,6 +506,7 @@ fn load_all(mut s: State) needs { Native, std.sys.Fs, std.sys.Env } {
     s.folders = scan_folders(s.os, s.home)
     s.system = builtin_system(s.os, if s.os is .Linux { this_desk() } else { Desk {} })
     s.settings = scan_panes(s.os)
+    if s.os is .Linux { add_control_settings(mut s.settings) }
     reload_files(mut s)
     let unread: Vec<str> = []
     s.habits = load_habits(mut unread)

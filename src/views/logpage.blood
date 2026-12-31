@@ -519,7 +519,7 @@ pub fn lay_log(mut s: State, shipped: str, width: |str, ui.Font| -> f32, known: 
         let state = if version == s.news.own { "The version you have" } else if is_newer(version, s.news.own) { "Newer than yours" } else { "" }
         let day = long_day(r.day)
         blocks = log_blocks(r, std.text.join([w.clone() for w in [s.tongue.say(day), s.tongue.say(state)] if w.len() > 0u64], "  ·  "), s.query, known)
-        if s.query.trim().len() == 0u64 { blocks.push((.End, if s.log.got.len() > 0u64 { "$LINK${s.tongue.say("From the release on GitHub")}$LINK_TO$RELEASES_URL/tag/v$version$LINK_END" } else { s.tongue.say("These notes came with Omakey") })) }
+        if s.query.trim().len() == 0u64 { blocks.push((.End, if s.log.got.len() > 0u64 { "$LINK${s.tongue.say("From the release on GitHub")}$LINK_TO$RELEASES_URL/tag/v$version$LINK_END" } else { s.tongue.say("These notes came with Pulse") })) }
     }
     s.log.moving = false
     s.log.page = log_page(blocks, s.tongue.right, width)

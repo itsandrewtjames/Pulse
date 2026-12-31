@@ -146,11 +146,11 @@ static uint64_t mix(uint64_t h, const void *bytes, size_t len) {
 static const char *kept_folder(void) {
     static char *folder;
     if (folder) return folder;
-    folder = bloodcast_format("%s/omakey", bloodcast_cache_home());
+    folder = bloodcast_format("%s/pulse", bloodcast_cache_home());
     mkdir(bloodcast_cache_home(), 0700);
     mkdir(folder, 0700);
     free(folder);
-    folder = bloodcast_format("%s/omakey/icons", bloodcast_cache_home());
+    folder = bloodcast_format("%s/pulse/icons", bloodcast_cache_home());
     mkdir(folder, 0700);
     // Those of apps that are gone, and of themes the user tried, go when it grows too large.
     DIR *all = opendir(folder);

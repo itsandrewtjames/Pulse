@@ -1,4 +1,4 @@
-"""Run with /usr/bin/python after installing Omakey. No sign-in or network."""
+"""Run with /usr/bin/python after installing Pulse. No sign-in or network."""
 
 import json
 import os
@@ -12,7 +12,24 @@ import chat
 
 class ChatTests(unittest.TestCase):
     def setUp(self):
-        chat.BINARY = Path(os.getenv("PREFIX", Path.home() / ".local")) / "bin/omakey"
+        chat.BINARY = Path(os.getenv("PREFIX", Path.home() / ".local")) / "bin/pulse"
+
+    def test_live_binding_preview(self):
+        records = [
+            {"modmask": 77, "key": "K", "description": "Example", "arg": "private"},
+            {"key": "switch:on:Lid Switch"},
+            {"key": "", "keycode": 10, "submap": "resize", "release": True},
+        ]
+        result = subprocess.check_output(
+            [chat.BINARY, "--preview-bindings"], input=json.dumps(records), text=True
+        )
+        self.assertNotIn("private", result)
+        rows = json.loads(result)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0]["mods"], ["Super", "Ctrl", "Alt", "Shift"])
+        self.assertEqual(rows[1]["code"], 10)
+        self.assertEqual(rows[1]["submap"], "resize")
+        self.assertTrue(rows[1]["release"])
 
     def test_child_environment(self):
         with patch.dict(

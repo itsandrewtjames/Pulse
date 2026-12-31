@@ -244,7 +244,7 @@ fn PaletteWindow.show(mut p: PaletteWindow, mut s: State) needs { ui.WindowHost,
         s.notice = ""
     } else if s.rung.len() > 0u64 {
         say(mut s, up_line(s, s.rung, s.now))
-    } else if !s.sandbox && Native.replaced() == 1u64 { say(mut s, "Omakey was updated. Quit and open it again") }
+    } else if !s.sandbox && Native.replaced() == 1u64 { say(mut s, "Pulse was updated. Quit and open it again") }
     s.rung = []
     // Asked before the first frame, which would say that there are no files.
     poll_files(mut s, true)
@@ -563,7 +563,7 @@ fn PaletteWindow.after_loss(mut p: PaletteWindow, mut s: State) needs { ui.Windo
 /// one as for the window, so both begin at once.
 priv fn open_window(s: State, rested: bool) -> ui.Window needs { ui.WindowHost, Native, std.sys.Stdio } {
     if !rested { begin_art(seen_art(s), if s.headless { 2.0 } else { Native.scale(0u64) }, !s.headless || !(ground(s) is .Paint), ART_TO_OPEN) }
-    let sh = ui.Window.open(WIN_W, WIN_H, "Omakey", ui.tokens.Theme.Dark, if s.headless { ui.SurfaceMode.Headless {} } else { ui.SurfaceMode.FloatingPanel { start_hidden: true, focus: ui.PanelFocus.Activating, min_w_pt: 460.0, min_h_pt: HEADER_H } })
+    let sh = ui.Window.open(WIN_W, WIN_H, "Pulse", ui.tokens.Theme.Dark, if s.headless { ui.SurfaceMode.Headless {} } else { ui.SurfaceMode.FloatingPanel { start_hidden: true, focus: ui.PanelFocus.Activating, min_w_pt: 460.0, min_h_pt: HEADER_H } })
     if !sh.is_open() { return sh }
     set_type(mut sh, s.os)
     if s.headless { return sh }
@@ -676,6 +676,7 @@ fn run() -> u8 needs { ui.WindowHost, Native, std.sys.Clock, std.sys.Fs, std.sys
 }
 
 pub fn main() -> u8 needs { std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdio, std.sys.Random } {
+    if (std.sys.Env.arg(0u64) ?? "") == "--preview-bindings" { return preview_bindings() }
     if (std.sys.Env.arg(0u64) ?? "") == "--chat-context" { return prepare_chat() }
     provide { ui.WindowHost, Native } {
         if make_icons() { return 0u8 }

@@ -89,7 +89,7 @@ static void add_tip(It *to) {
     add_text(&tip, "");
     dbus_message_iter_open_container(&tip, DBUS_TYPE_ARRAY, "(iiay)", &none);
     dbus_message_iter_close_container(&tip, &none);
-    add_text(&tip, "Omakey");
+    add_text(&tip, "Pulse");
     char *paused = shown == 2 ? W("Clipboard history is paused") : strdup("");
     add_text(&tip, paused);
     free(paused);
@@ -101,8 +101,8 @@ static const char *const item_has[] = { "Category", "Id", "Title", "Status", "Wi
 
 static bool add_item_value(It *to, const char *name) {
     if (!strcmp(name, "Category")) value_text(to, "ApplicationStatus");
-    else if (!strcmp(name, "Id")) value_text(to, "omakey");
-    else if (!strcmp(name, "Title")) value_text(to, "Omakey");
+    else if (!strcmp(name, "Id")) value_text(to, "pulse");
+    else if (!strcmp(name, "Title")) value_text(to, "Pulse");
     else if (!strcmp(name, "Status")) value_text(to, shown ? "Active" : "Passive");
     else if (!strcmp(name, "WindowId")) value(to, "i", &(int32_t){ 0 });
     else if (!strcmp(name, "IconPixmap")) add_pictures(to);
@@ -111,8 +111,8 @@ static bool add_item_value(It *to, const char *name) {
     else if (!strcmp(name, "Menu")) value(to, "o", &(const char *){ MENU_PATH });
     // The bar gives one that it finds by name the right color itself. Dimmed, it is only among the pictures.
     else if (!strcmp(name, "IconName")) {
-        char *file = shown == 2 ? NULL : bloodcast_theme_icon(bloodcast_icon_theme(), "omakey-symbolic", 24);
-        value_text(to, file ? "omakey-symbolic" : "");
+        char *file = shown == 2 ? NULL : bloodcast_theme_icon(bloodcast_icon_theme(), "pulse-symbolic", 24);
+        value_text(to, file ? "pulse-symbolic" : "");
         free(file);
     } else return false;
     return true;
@@ -357,7 +357,7 @@ static void tell(const char *path, const char *interface, const char *what) {
 static void registered(DBusMessage *said, void *unused) {
     (void)unused;
     there = said;
-    // The Omakey that this one replaced may go now, and its icon with it: there is another in its place.
+    // The Pulse that this one replaced may go now, and its icon with it: there is another in its place.
     bloodcast_leave_old_bus();
 }
 

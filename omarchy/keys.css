@@ -1,0 +1,136 @@
+header {
+  padding: 10px 14px;
+  gap: 6px;
+}
+header > svg {
+  margin: 0 6px;
+  color: var(--accent);
+  width: 22px;
+  height: 22px;
+}
+#search {
+  flex: 1;
+  width: 0;
+  font-size: 1.14rem;
+  caret-color: var(--accent);
+  padding: 6px 2px;
+  outline: none;
+}
+header:focus-within {
+  border-color: var(--accent);
+}
+#filters {
+  display: flex;
+  gap: 6px;
+  padding: 10px 14px;
+  flex-wrap: wrap;
+}
+#filters button {
+  font-size: 0.93rem;
+  min-height: 30px;
+  padding: 4px 12px;
+}
+main {
+  padding: 0 12px 8px;
+  display: block;
+  scroll-padding-block: 4px;
+}
+.binding {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 8px 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.binding:hover {
+  background: var(--lighter_background);
+}
+.binding[aria-selected="true"] {
+  background: var(--selection);
+  color: var(--bright_foreground);
+}
+.binding[aria-selected="true"] kbd {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--background));
+}
+.name {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.chord {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 62%;
+}
+kbd {
+  font: inherit;
+  font-size: 0.93rem;
+  line-height: 1.45;
+  background: var(--lighter_background);
+  border: 1px solid var(--line);
+  padding: 2px 7px;
+  min-width: 26px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+footer {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 20px;
+  font-size: 0.92rem;
+  min-height: 44px;
+}
+footer kbd {
+  margin-right: 4px;
+}
+#empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 16px;
+}
+@media (max-width: 560px) {
+  header {
+    padding: 8px;
+  }
+  #search {
+    font-size: 1rem;
+  }
+  #filters {
+    padding: 8px;
+    gap: 2px;
+  }
+  #filters button {
+    flex: 1;
+    padding: 4px 6px;
+  }
+  main {
+    padding: 0 8px;
+  }
+  .binding {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px;
+  }
+  .chord {
+    max-width: 100%;
+    justify-content: flex-start;
+  }
+  footer {
+    padding: 8px 12px;
+  }
+  #hint kbd {
+    display: none;
+  }
+}

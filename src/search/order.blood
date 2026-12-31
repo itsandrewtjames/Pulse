@@ -104,7 +104,7 @@ fn can_favor(item: ResultItem) -> bool { item.key.len() > 0u64 && !item.key.star
 fn toggle_favorite(mut s: State, item: ResultItem) {
     if item.kind is .Clipboard {
         let problem = flip_pin(mut s.clipboard, item.source)
-        if problem.len() > 0u64 { complain(mut s, problem) } else { say(mut s, if s.clipboard[item.source].pin > 0u64 { if s.prefs.keep_copies == "no" { "Pinned until Omakey quits" } else { "Pinned" } } else { "Unpinned" }) }
+        if problem.len() > 0u64 { complain(mut s, problem) } else { say(mut s, if s.clipboard[item.source].pin > 0u64 { if s.prefs.keep_copies == "no" { "Pinned until Pulse quits" } else { "Pinned" } } else { "Unpinned" }) }
         rebuild(mut s)
         let _ = follow(mut s, item)
         return

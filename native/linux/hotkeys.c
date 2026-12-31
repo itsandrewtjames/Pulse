@@ -193,7 +193,7 @@ static char *press_command(uint64_t id) {
 
 // GNOME runs a command for a shortcut of the user's. We keep ours in a list of its own.
 #define MEDIA_KEYS "org.gnome.settings-daemon.plugins.media-keys"
-#define OWN_KEYS "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/omakey"
+#define OWN_KEYS "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/pulse"
 
 static char *gnome_name(const Hotkey *h) {
     return bloodcast_format("%s%s%s%s%s", h->mods & HOTKEY_SUPER ? "<Super>" : "", h->mods & HOTKEY_CTRL ? "<Control>" : "", h->mods & HOTKEY_ALT ? "<Alt>" : "", h->mods & HOTKEY_SHIFT ? "<Shift>" : "", key_name(bloodcast_sym_of(h->code)));
@@ -271,7 +271,7 @@ static void gnome_sync(const Set *set) {
         char *name = gnome_name(h), *command = press_command(h->id);
         make_room(name);
         // Written only when it differs: GNOME tells everybody of each change.
-        const char *const pairs[][2] = { { "name", h->id == 1 ? "Omakey" : "Omakey shortcut" }, { "command", command }, { "binding", name } };
+        const char *const pairs[][2] = { { "name", h->id == 1 ? "Pulse" : "Pulse shortcut" }, { "command", command }, { "binding", name } };
         for (int k = 0; k < 3; k++) {
             char *now = OUTPUT_OF("gsettings", "get", schema, (char *)pairs[k][0]), *want = bloodcast_format(strchr(pairs[k][1], '\'') ? "\"%s\"" : "'%s'", pairs[k][1]);
             if (now) now[strcspn(now, "\n")] = 0;
@@ -293,7 +293,7 @@ static void gnome_sync(const Set *set) {
     free(list);
 }
 
-// When Omakey is removed, the desktop gets back what it gave up.
+// When Pulse is removed, the desktop gets back what it gave up.
 void bloodcast_give_back(void) {
     gnome_sync(&(Set){});
     char *name = bloodcast_kept("window-menu");
@@ -424,10 +424,10 @@ static DBusMessage *kde_answer(DBusMessage *call) {
 static void kde_action(const Hotkey *h, const char *words[4], char *name, size_t cap) {
     snprintf(name, cap, "%s", h->id == 1 ? "toggle" : "");
     if (h->id != 1) snprintf(name, cap, "press %llu", (unsigned long long)h->id);
-    words[0] = "omakey";
+    words[0] = "pulse";
     words[1] = name;
-    words[2] = "Omakey";
-    words[3] = h->id == 1 ? "Open Omakey" : "Omakey shortcut";
+    words[2] = "Pulse";
+    words[3] = h->id == 1 ? "Open Pulse" : "Pulse shortcut";
 }
 
 static bool kde_set(const char *const *action, int32_t key, bool foreign) {
@@ -453,7 +453,7 @@ static DBusHandlerResult kde_heard(DBusConnection *bus, DBusMessage *m, void *un
     (void)bus, (void)unused;
     const char *component, *action;
     if (!dbus_message_is_signal(m, "org.kde.kglobalaccel.Component", "globalShortcutPressed") || !dbus_message_get_args(m, NULL, DBUS_TYPE_STRING, &component, DBUS_TYPE_STRING, &action, DBUS_TYPE_INVALID)) return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
-    if (!strcmp(component, "omakey")) bloodcast_hotkey_pressed(!strcmp(action, "toggle") ? 1 : strtoull(action + strcspn(action, " "), NULL, 10));
+    if (!strcmp(component, "pulse")) bloodcast_hotkey_pressed(!strcmp(action, "toggle") ? 1 : strtoull(action + strcspn(action, " "), NULL, 10));
     return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
 }
 
@@ -598,7 +598,7 @@ uint64_t HOST(unregister_hotkey)(uint64_t window, uint64_t id) {
     return 0;
 }
 
-// The same without a window, while Omakey rests.
+// The same without a window, while Pulse rests.
 uint64_t bloodcast_watch_key(uint64_t which, uint64_t code, uint64_t mods) { return take((Hotkey){ which, 0, (uint32_t)code, (uint32_t)mods & 15 }); }
 
 // The number of the shortcut pressed first, or 0.
@@ -618,7 +618,7 @@ uint64_t bloodcast_shortcut_taken(uint64_t code, uint64_t mods) {
     Hotkey h = { 0, 0, (uint32_t)code, (uint32_t)mods & 15 };
     if (bloodcast_desktop() == DESKTOP_KDE && bloodcast_bus()) {
         char *owner[4] = {};
-        bool has = kde_owner(qt_chord(&h), owner), is = has && strcmp(owner[0], "omakey") && !strstr(owner[0], "krunner");
+        bool has = kde_owner(qt_chord(&h), owner), is = has && strcmp(owner[0], "pulse") && !strstr(owner[0], "krunner");
         for (int i = 0; i < 4; i++) free(owner[i]);
         return is;
     }

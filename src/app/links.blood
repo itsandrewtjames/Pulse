@@ -75,7 +75,7 @@ pub fn open_wanted(mut s: State, asked: str) {
     update(mut s, .SetMode(w.mode))
     update(mut s, .SetQuery(w.text.clone()))
     // Opening the palette clears the footer, so this waits for that.
-    if w.unknown.len() > 0u64 { s.notice = "Omakey has no view called “${w.unknown}”" }
+    if w.unknown.len() > 0u64 { s.notice = "Pulse has no view called “${w.unknown}”" }
     s.summon = true
 }
 

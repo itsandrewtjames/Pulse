@@ -73,7 +73,7 @@ char *bloodcast_read_file(const char *path, size_t *len) {
 
 static char *kept_path(const char *name) {
     const char *state = getenv("XDG_STATE_HOME");
-    return state && state[0] == '/' ? bloodcast_format("%s/omakey/%s", state, name) : bloodcast_format("%s/.local/state/omakey/%s", bloodcast_home(), name);
+    return state && state[0] == '/' ? bloodcast_format("%s/pulse/%s", state, name) : bloodcast_format("%s/.local/state/pulse/%s", bloodcast_home(), name);
 }
 
 char *bloodcast_kept(const char *name) {
@@ -174,7 +174,7 @@ char *bloodcast_own_file(const char *name) {
     char *end = n > 0 ? (self[n] = 0, strrchr(self, '/')) : NULL;
     if (!end) return NULL;
     *end = 0;
-    const char *const places[][2] = {{self, "/../share/omakey"}, {bloodcast_data_home(), "/omakey"}, {self, "/assets/linux"}, {self, "/assets"}, {self, "/build"}};
+    const char *const places[][2] = {{self, "/../share/pulse"}, {bloodcast_data_home(), "/pulse"}, {self, "/assets/linux"}, {self, "/assets"}, {self, "/build"}};
     for (size_t i = 0; i < sizeof places / sizeof *places; i++) {
         char *path = bloodcast_format("%s%s/%s", places[i][0], places[i][1], name);
         if (access(path, R_OK) == 0) return path;

@@ -334,7 +334,7 @@ priv fn first_word(inner: str) -> str {
     word[0u64..if bar < end { bar } else { end }].clone()
 }
 
-/// The first placeholder that Omakey leaves as it is written, or `""`.
+/// The first placeholder that Pulse leaves as it is written, or `""`.
 pub fn unknown_mark(text: str) -> str {
     let from: u64 = 0
     while true {
@@ -370,7 +370,7 @@ pub struct Mapped {
 
 /// Files that run when they are opened, or that open something else unseen.
 priv const RUNS: [str; 22] = [".command", ".tool", ".terminal", ".sh", ".bash", ".zsh", ".csh", ".ksh", ".fish", ".py", ".pyc", ".pyw", ".jar", ".inetloc", ".fileloc", ".webloc", ".pkg", ".mpkg", ".workflow", ".action", ".prefpane", ".mobileconfig"]
-pub const RUNS_NOTE: str = "It is a file that runs something. Omakey imports none of those"
+pub const RUNS_NOTE: str = "It is a file that runs something. Pulse imports none of those"
 
 /// Whether the name in `path` says that opening it runs something. Apps are what they say they are.
 pub fn is_runnable(path: str) -> bool {
@@ -429,7 +429,7 @@ pub fn map_link(link: str) -> Mapped {
     let low = std.text.ascii_lower_str(text)
     for scheme in ["javascript:", "data:", "vbscript:"] { if low.starts_with(scheme) { return Mapped { bad: "${this_os().pick("macOS", "Your desktop")} can’t open a “$scheme” link" } } }
     let mark = unknown_mark(text)
-    if mark.len() > 0u64 { return Mapped { bad: "It needs $mark, which Omakey can’t fill in" } }
+    if mark.len() > 0u64 { return Mapped { bad: "It needs $mark, which Pulse can’t fill in" } }
     let out = ""
     let note = ""
     let from: u64 = 0
@@ -447,7 +447,7 @@ pub fn map_link(link: str) -> Mapped {
         if close == text.len() { return Mapped { bad: "It has a { without a }" } }
         // The older way to ask for something, such as {Query}.
         let word = text[open + 1u64..close].trim()
-        if !is_plain_word(word) { return Mapped { bad: "It has something in braces that Omakey doesn’t know" } }
+        if !is_plain_word(word) { return Mapped { bad: "It has something in braces that Pulse doesn’t know" } }
         out.push("{argument name=\"$word\"}")
         from = close + 1u64
     }
@@ -537,7 +537,7 @@ priv fn plan_file(kind: ExportKind, item: Exported, files: Vec<OwnSnippet>, mut 
     if names.is_again(row.key, row.body) { return left_out(item.name, item.body, if item.extra.len() > 0u64 { "It is in the file twice, and only the first one’s keyword counts" } else { "It is in the file twice" }) }
     if row.name != item.name { also(mut row.note, "The name changes to fit a file") }
     let mark = if kind is .Snippets { unknown_mark(item.body) } else { "" }
-    if mark.len() > 0u64 { also(mut row.note, "Omakey pastes $mark as it is written") }
+    if mark.len() > 0u64 { also(mut row.note, "Pulse pastes $mark as it is written") }
     if item.extra.len() > 0u64 {
         row.word = alias_of(item.extra)
         if row.word != item.extra {

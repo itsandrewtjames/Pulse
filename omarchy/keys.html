@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+  />
+  <title>Pulse Keybindings</title>
+  <link rel="stylesheet" href="chat.css" />
+  <link rel="stylesheet" href="keys.css" />
+  <script defer src="keys.js"></script>
+  <body>
+    <header>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="2" y="5" width="20" height="14" rx="1" />
+        <path
+          d="M6 9h.5M10 9h.5M14 9h.5M18 9h.5M6 12h.5M10 12h.5M14 12h.5M18 12h.5M8 15h8"
+        />
+      </svg>
+      <input
+        id="search"
+        autofocus
+        autocomplete="off"
+        spellcheck="false"
+        aria-label="Search keybindings"
+        placeholder="Search shortcuts…"
+        role="combobox"
+        aria-controls="results"
+        aria-expanded="true"
+      />
+      <button
+        id="refresh"
+        title="Refresh (Ctrl+R)"
+        aria-label="Refresh keybindings"
+      >
+        <svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8 8 0 1 1 1 7" /></svg>
+      </button>
+      <button id="close" title="Close (Esc)" aria-label="Close">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6" /></svg>
+      </button>
+    </header>
+    <div id="filters" role="group" aria-label="Filter by modifier"></div>
+    <main id="results" role="listbox" aria-label="Hyprland keybindings"></main>
+    <section id="empty" hidden>
+      <strong id="message"></strong
+      ><button class="secondary" id="recover">Clear filters</button>
+    </section>
+    <footer>
+      <span id="status" role="status">Reading shortcuts…</span
+      ><span id="hint"><kbd>Enter</kbd> Copy shortcut</span>
+    </footer>
+  </body>
+</html>

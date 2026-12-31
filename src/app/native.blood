@@ -88,6 +88,7 @@ extern service Native {
     fn form_choose_folder() = "bloodcast_form_choose_folder"
     fn form_record(on: u64) = "bloodcast_form_record"
     fn palette(index: u64) -> u64 = "bloodcast_palette"
+    fn control_catalog(mut out: [u8]) -> u64 = "bloodcast_control_catalog"
     fn desktop_colors() -> u64 = "bloodcast_desktop_colors"
     /// Give every window the looks of `how`, 0 for the system's, 1 for light and 2 for dark. Returns 1 when that is light now.
     fn appear(how: u64) -> u64 = "bloodcast_appear"

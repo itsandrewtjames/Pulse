@@ -1,0 +1,47 @@
+/// Convert a live hyprctl snapshot into display-only rows. Never forward
+/// dispatcher arguments, which can contain credentials or arbitrary commands.
+namespace bloodcast
+
+@derive(std.Json)
+struct ShortcutPreview {
+    title: str
+    mods: Vec<str>
+    key: str
+    code: u64
+    submap: str
+    release: bool
+    hold: bool
+}
+
+priv fn preview_rows(text: str) -> Vec<ShortcutPreview> fails { std.json.Bad } {
+    let rows: Vec<ShortcutPreview> = []
+    let docs = std.json.Cursor.new(text)
+    let .Some(list) = docs.next_doc()? else { return rows }
+    while list.next_elem()? is .Some(item) {
+        let key = item.opt_str("key")? ?? ""
+        let code = item.opt_u64("keycode")? ?? 0u64
+        if key.starts_with("switch:") || (key.len() == 0u64 && code == 0u64) { continue }
+        let mask = item.opt_u64("modmask")? ?? 0u64
+        let mods: Vec<str> = []
+        for pair in [(64u64, "Super"), (4u64, "Ctrl"), (8u64, "Alt"), (1u64, "Shift"), (2u64, "Caps Lock"), (16u64, "Num Lock"), (32u64, "Mod3"), (128u64, "Mod5")] {
+            if (mask & pair.0) != 0u64 { mods.push(pair.1.clone()) }
+        }
+        let label = (item.opt_str("description")? ?? "").trim()
+        rows.push(ShortcutPreview {
+            title: if label.len() > 0u64 { label } else { "Unnamed shortcut" }
+            mods, key, code
+            submap: item.opt_str("submap")? ?? ""
+            release: item.opt_bool("release")? ?? false
+            hold: item.opt_bool("longPress")? ?? false
+        })
+    }
+    rows
+}
+
+fn preview_bindings() -> u8 needs { std.sys.Stdio } {
+    let bytes = std.sys.Stdio.read_all_bytes(8388608u64) ?? std.bytes.Bytes.new()
+    let text = bytes.to_str() ?? ""
+    let rows = try { preview_rows(text)? } catch { std.json.Bad { .. } => { return 2u8 } }
+    std.sys.Stdio.write_out(std.json.encode(rows)) ?? { return 1u8 }
+    0u8
+}

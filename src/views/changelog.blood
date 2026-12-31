@@ -3,7 +3,7 @@
 /// kinds, and logpage.blood draws those itself.
 namespace bloodcast
 
-const LOG_URL: str = "https://api.github.com/repos/itsandrewtjames/Omakey/releases?per_page=30"
+const LOG_URL: str = "https://api.github.com/repos/itsandrewtjames/Pulse/releases?per_page=30"
 /// How long an answer is good for, in seconds.
 priv const LOG_GOOD_S: i64 = 600
 /// The longest answer that is read.

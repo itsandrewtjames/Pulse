@@ -291,7 +291,7 @@ pub fn facts(s: State) -> Vec<(str, str)> {
                 if c.is_long() { out.push(("Size", byte_size(c.text.len()))) } else if kind == "text" { push_counts(mut out, c.text) }
             }
             out.push(("Copied", ago(s.now, c.at)))
-            if c.pin > 0u64 && s.prefs.keep_copies == "no" { out.push(("Pinned", "Until Omakey quits")) }
+            if c.pin > 0u64 && s.prefs.keep_copies == "no" { out.push(("Pinned", "Until Pulse quits")) }
         }
         .Snippet => {
             push_counts(mut out, s.snippets[item.source].body)
