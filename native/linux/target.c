@@ -280,7 +280,7 @@ static void close_tops(void *unused) {
 // Not at once, since pasting waits for the window it goes to.
 void bloodcast_tops_close(void) { if (manager && !closing) closing = bloodcast_after(500, close_tops, NULL); }
 
-static bool top_is_ours(const Top *t) { return t->app && !strcmp(t->app, "bloodcast"); }
+static bool top_is_ours(const Top *t) { return t->app && !strcmp(t->app, "omakey"); }
 
 static Top *top_active(void) {
     for (size_t i = 0; i < top_count; i++) if (tops[i].active) return &tops[i];
@@ -454,7 +454,7 @@ static void each_scope(void (*found)(const char *id, const char *folder, void *d
         } else continue;
         // Whoever started it comes first.
         const char *name = id;
-        for (const char *const *who = (const char *const[]){ "gnome-", "flatpak-", "bloodcast-", "KDE-", "cinnamon-", NULL }; *who; who++) if (!strncmp(name, *who, strlen(*who))) name += strlen(*who);
+        for (const char *const *who = (const char *const[]){ "gnome-", "flatpak-", "omakey-", "KDE-", "cinnamon-", NULL }; *who; who++) if (!strncmp(name, *who, strlen(*who))) name += strlen(*who);
         char *folder = bloodcast_format("%s/%s", root, e->d_name);
         found(name, folder, data);
         free(folder);
@@ -518,11 +518,11 @@ static void ask_now(void *data) {
     else answer_around(NULL);
 }
 
-// Finds out, once the palette has its first picture, whether Bloodcast may paste into the app remembered by
+// Finds out, once the palette has its first picture, whether Omakey may paste into the app remembered by
 // `bloodcast_front_app`, what it may do with windows, and which apps run. The answer comes through `bloodcast_around`.
 void bloodcast_ask_around(void) { bloodcast_on_main(ask_now, NULL); }
 
-// Writes that answer, once: a line with 1 when Bloodcast may paste, else 0, a tab and `bloodcast_window_powers`, then
+// Writes that answer, once: a line with 1 when Omakey may paste, else 0, a tab and `bloodcast_window_powers`, then
 // the desktop file of each running app. Returns the length, or 0 while there is nothing new. When `out` is too small it
 // only returns the length.
 uint64_t bloodcast_around(uint8_t *out, size_t cap) {

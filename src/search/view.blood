@@ -291,7 +291,7 @@ pub fn facts(s: State) -> Vec<(str, str)> {
                 if c.is_long() { out.push(("Size", byte_size(c.text.len()))) } else if kind == "text" { push_counts(mut out, c.text) }
             }
             out.push(("Copied", ago(s.now, c.at)))
-            if c.pin > 0u64 && s.prefs.keep_copies == "no" { out.push(("Pinned", "Until Bloodcast quits")) }
+            if c.pin > 0u64 && s.prefs.keep_copies == "no" { out.push(("Pinned", "Until Omakey quits")) }
         }
         .Snippet => {
             push_counts(mut out, s.snippets[item.source].body)
@@ -451,6 +451,11 @@ fn inks_of(s: State) -> Inks {
     // Alphas blend in linear light over a transparent layer, so faint washes need tiny values.
     let base = ground(s)
     let more = s.more_contrast
+    if s.os is .Linux {
+        let fg = ui.Color.from_rgb(s.pane.foreground, 1.0)
+        let quiet = ui.Color.from_rgb(s.pane.foreground, 0.78)
+        return Inks { light: is_light(s), base, ink: fg, title: fg, soft: quiet, quiet, hint: quiet }
+    }
     Inks {
         light: is_light(s)
         base: base

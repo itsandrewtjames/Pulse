@@ -426,7 +426,7 @@ priv fn about_head(mut v: ui.View<Msg>, s: State, t: Tones) {
         let least = v.style(ui.Style { font: ui.Font.aligned(11.0, TYPE_NOTE, ui.TextAlign.Center), color: .Some(t.ink_quiet) })
         let icon = own_art()
         v.image_styled("icon", ui.Size { w: icon.size, h: icon.size }, s.pane.art.find(icon), v.style(ui.Style {}))
-        v.text("name", "Bloodcast", name)
+        v.text("name", "Omakey", name)
         v.describe_heading()
         if s.pane.version.len() > 0u64 { v.text("version", s.tongue.say("Version ${s.pane.version}"), small) }
         v.text("made", s.tongue.say("Made in Blood"), least)

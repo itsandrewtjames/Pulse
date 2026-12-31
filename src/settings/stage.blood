@@ -36,8 +36,7 @@ fn look_group(s: State) -> FormGroup {
     let looks = FormRow { key: "appearance", title: "Appearance", also: "dark light mode theme look system automatic", controls: [Control.Choose { key: "appearance", value: s.prefs.appearance.clone(), choices: [(a.0.clone(), a.1.clone()) for a in APPEARANCES] }] }
     if s.os is .Linux {
         return FormGroup { rows: [
-            looks
-            FormRow { key: "glass", title: "See-through glass", sub: "How much of the desktop shows through the search window", also: "transparency opacity transparent look", controls: [Control.Slide { key: "glass", value: s.prefs.glass }] }
+            FormRow { key: "appearance", title: "Omarchy theme", sub: "Colors and type follow your desktop", controls: [] }
         ] }
     }
     let rows: Vec<FormRow> = [FormRow { key: "search_bar", title: "Open as", also: "search bar compact small pill window size list bubbles buttons", controls: [Control.Choose { key: "search_bar", value: s.prefs.bar.clone(), choices: [(b.0.clone(), b.1.clone()) for b in BARS] }] }]

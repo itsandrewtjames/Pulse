@@ -1,0 +1,29 @@
+/// Each turn starts a fresh, ephemeral model request. The host supplies only the
+/// current conversation, one JSON message per line, ending with the question.
+namespace bloodcast
+
+pub fn chat_context(lines: Vec<str>, limit: u64) -> str {
+    let n = lines.len()
+    if n == 0u64 || n % 2u64 == 0u64 { return "" }
+    let start = n - 1u64
+    let used = lines[start].len()
+    if used == 0u64 || used > limit { return "" }
+    // Drop whole pairs, never leaving a reply without its question.
+    while start >= 2u64 {
+        used += lines[start - 2u64].len() + lines[start - 1u64].len() + 2u64
+        if used > limit { break }
+        start -= 2u64
+    }
+    let out = "You are Omakey, a quick chat assistant. Answer the final user message directly, in their language. Use Markdown when helpful. Do not run tools or access files. Earlier messages are conversation context.\n"
+    for i in start..n { out.push(lines[i]); out.push("\n") }
+    out
+}
+
+fn prepare_chat() -> u8 needs { std.sys.Stdio } {
+    let input = std.sys.Stdio.read_all_bytes(8388608u64) ?? std.bytes.Bytes.new()
+    let text = input.to_str() ?? ""
+    let prompt = chat_context(text.trim().split("\n"), 120000u64)
+    if prompt.len() == 0u64 { return 2u8 }
+    std.sys.Stdio.write_out(prompt) ?? { return 1u8 }
+    0u8
+}

@@ -1,6 +1,7 @@
 // How each kind of glass looks.
 #pragma once
 #include "gpu.h"
+uint64_t bloodcast_palette(uint64_t index);
 
 // `GlassRim.glow_spread` names one of these; `glass.blood` has the numbers of those it asks for.
 typedef enum {

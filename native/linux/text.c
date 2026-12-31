@@ -157,25 +157,9 @@ static int weight_of(uint32_t w) {
     return w == 0 ? FC_WEIGHT_REGULAR : w == 1 ? FC_WEIGHT_MEDIUM : w == 2 ? FC_WEIGHT_SEMIBOLD : FC_WEIGHT_BOLD;
 }
 
-// Inter as it comes with Bloodcast, beside it or in the folder it is built in, or NULL.
-static const char *own_letters(void) {
-    static char *path; // NULL without it
-    static bool looked;
-    if (!looked) looked = true, path = bloodcast_own_file("Inter.ttf");
-    return path;
-}
-
-// The interface's own letters: Inter is the closest free font to that of macOS, and GNOME's is made from it.
+// Omarchy configures the monospace alias through fontconfig.
 static int32_t find_sans(uint32_t face) {
-    int weight = weight_of(face);
-    static const char *const heavy[] = {"wght=400", "wght=500", "wght=600", "wght=700"};
-    if (own_letters()) return keep_file(own_letters(), 0, heavy[face < 4 ? face : 0]);
-    static const char *const names[] = {"Inter", "Inter Variable", "Adwaita Sans"};
-    for (size_t i = 0; i < sizeof names / sizeof *names; i++) {
-        int32_t f = find_file(FC_FAMILY, names[i], weight, true, 0);
-        if (f >= 0) return f;
-    }
-    return find_file(FC_FAMILY, "sans-serif", weight, false, 0);
+    return find_file(FC_FAMILY, "monospace", weight_of(face), false, 0);
 }
 
 // What type.blood names is one of the four weights here.

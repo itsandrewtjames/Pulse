@@ -72,7 +72,7 @@ uint64_t bloodcast_tongues(uint8_t *out, size_t cap) {
 
 // Writes the version, or nothing when it was not installed but built here.
 uint64_t bloodcast_version(uint8_t *out, size_t cap) {
-    char text[32], *file = getenv("APPIMAGE") ? strdup("") : bloodcast_desktop_file("bloodcast.desktop");
+    char text[32], *file = getenv("APPIMAGE") ? strdup("") : bloodcast_desktop_file("omakey.desktop");
     own_version(text, sizeof text);
     uint64_t n = file ? bloodcast_put_text(text, out, cap) : 0;
     free(file);
@@ -90,12 +90,12 @@ enum { LONGEST_ERRAND = 4096 };
 
 static char *door_path(const char *ending) {
     const char *dir = getenv("XDG_RUNTIME_DIR");
-    if (dir && dir[0] == '/') return bloodcast_format("%s/bloodcast%s", dir, ending);
-    char *own = bloodcast_format("/tmp/bloodcast-%d", (int)getuid());
+    if (dir && dir[0] == '/') return bloodcast_format("%s/omakey%s", dir, ending);
+    char *own = bloodcast_format("/tmp/omakey-%d", (int)getuid());
     struct stat st;
     // Somebody else may have made it first.
     if ((mkdir(own, 0700) && errno != EEXIST) || lstat(own, &st) || !S_ISDIR(st.st_mode) || st.st_uid != getuid() || st.st_mode & 077) exit(1);
-    char *path = bloodcast_format("%s/bloodcast%s", own, ending);
+    char *path = bloodcast_format("%s/omakey%s", own, ending);
     free(own);
     return path;
 }
@@ -108,7 +108,7 @@ static struct sockaddr_un door_address(void) {
     return at;
 }
 
-// Tells the Bloodcast that runs. False when none does.
+// Tells the Omakey that runs. False when none does.
 static bool tell_other(const char *what) {
     struct sockaddr_un at = door_address();
     int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
@@ -132,7 +132,7 @@ static bool tell_other(const char *what) {
 }
 
 static uint64_t menu_choice;
-static char *wanted; // a link, or the words of `bloodcast open`
+static char *wanted; // a link, or the words of `omakey open`
 
 // Takes the link that was opened since, for `wanted_by` in links.blood. With no room for it, only its length.
 uint64_t bloodcast_wanted(uint8_t *out, size_t cap) {
@@ -197,10 +197,10 @@ static int kept_fd(const char *name) {
     return fd > 2 && fcntl(fd, F_SETFD, FD_CLOEXEC) == 0 ? fd : -1;
 }
 
-// Opens the door. False when another Bloodcast has it.
+// Opens the door. False when another Omakey has it.
 static bool open_door(void) {
     if (door >= 0) return true;
-    // Taken over from the Bloodcast before this one, so that nobody ever stands before a closed door.
+    // Taken over from the Omakey before this one, so that nobody ever stands before a closed door.
     lock = kept_fd("BLOODCAST_LOCK");
     door = kept_fd("BLOODCAST_DOOR");
     if (lock < 0 || door < 0) {
@@ -225,7 +225,7 @@ static bool open_door(void) {
     return true;
 }
 
-// From here on this one listens to nobody, so that a Bloodcast that starts now waits for its end instead of leaving to it.
+// From here on this one listens to nobody, so that a Omakey that starts now waits for its end instead of leaving to it.
 static void shut_door(void) {
     if (door < 0) return;
     struct sockaddr_un at = door_address();
@@ -235,7 +235,7 @@ static void shut_door(void) {
     door = -1;
 }
 
-// Waits until no Bloodcast runs any more, for a few seconds at most.
+// Waits until no Omakey runs any more, for a few seconds at most.
 static void wait_for_end(void) {
     char *path = door_path(".lock");
     int fd = open(path, O_RDWR | O_CLOEXEC | O_NOFOLLOW);
@@ -247,16 +247,17 @@ static void wait_for_end(void) {
 // --- Starting
 
 static const char help[] =
-    "Bloodcast, a launcher\n\n"
-    "  bloodcast            show it\n"
-    "  bloodcast toggle     show or hide it; have your desktop run this for a shortcut\n"
-    "  bloodcast search TEXT\n"
-    "  bloodcast open VIEW [TEXT]\n"
+    "Omakey, an Omarchy launcher\n\n"
+    "  omakey            show it\n"
+    "  omakey chat       toggle Quick Chat\n"
+    "  omakey toggle     show or hide it; have your desktop run this for a shortcut\n"
+    "  omakey search TEXT\n"
+    "  omakey open VIEW [TEXT]\n"
     "                       look in clipboard, files, screenshots, snippets, emoji, windows,\n"
     "                       bookmarks, projects, processes, notes, downloads or examples\n"
-    "  bloodcast settings   open the settings\n"
-    "  bloodcast quit       end it\n"
-    "  bloodcast --version\n";
+    "  omakey settings   open the settings\n"
+    "  omakey quit       end it\n"
+    "  omakey --version\n";
 
 // What this process was started to show, as `do_as_told` takes it: the rest of its words, or a link. Otherwise NULL.
 static char *errand(void) {
@@ -280,15 +281,21 @@ static char *errand(void) {
     return line;
 }
 
-// Whether this process has done all it was started for: it said something to the Bloodcast that runs, or helps it.
+// Whether this process has done all it was started for: it said something to the Omakey that runs, or helps it.
 uint64_t bloodcast_reader(void) {
     if (bloodcast_pictures_served() || bloodcast_fetched() || bloodcast_altered() || bloodcast_tool_locked() || bloodcast_film_played() || bloodcast_said() || bloodcast_prepared()) return 1;
     char **w = words();
     if (!w[0] || !w[1] || getenv("BLOODCAST_VERIFY_DIR")) return 0;
+    if (bloodcast_started_as("chat")) {
+        char *chat = bloodcast_own_file("chat.py");
+        if (chat) execl("/usr/bin/python", "python", "-I", chat, (char *)NULL);
+        perror("Omakey chat");
+        exit(1);
+    }
     if (bloodcast_started_as("--version") || bloodcast_started_as("-v")) {
         char text[32];
         own_version(text, sizeof text);
-        printf("Bloodcast %s\n", text);
+        printf("Omakey %s\n", text);
         return 1;
     }
     if (bloodcast_started_as("--help") || bloodcast_started_as("-h") || bloodcast_started_as("help")) return fputs(help, stdout), 1;
@@ -313,7 +320,7 @@ uint64_t bloodcast_reader(void) {
     return told;
 }
 
-// When another Bloodcast is running, has it show its palette and returns 1.
+// When another Omakey is running, has it show its palette and returns 1.
 uint64_t bloodcast_hand_over(void) {
     char *line = errand();
     if (!line) line = strdup(bloodcast_started_as("--autostart") ? "nothing" : "show");
@@ -368,7 +375,7 @@ uint64_t bloodcast_reopened(void) {
 void bloodcast_turn(void) {}
 void bloodcast_offscreen_turn(void) { bloodcast_pump(0); }
 
-// --- Resting: Bloodcast becomes a new process in its own place, and hands itself what it knows in memory.
+// --- Resting: Omakey becomes a new process in its own place, and hands itself what it knows in memory.
 
 static uint8_t *carried;
 static size_t carried_len, carried_text;
@@ -385,7 +392,7 @@ static void keep_open(const char *name, int fd) {
 
 // Starts anew, resting, with `keep`. Comes back, with nothing changed, when that did not work.
 uint64_t bloodcast_renew(const uint8_t *keep, size_t len) {
-    int fd = memfd_create("bloodcast", 0);
+    int fd = memfd_create("omakey", 0);
     if (fd < 0) return 0;
     Text all = {};
     uint64_t size = len;
@@ -400,7 +407,7 @@ uint64_t bloodcast_renew(const uint8_t *keep, size_t len) {
     }
     free(all.data);
     if (ok) {
-        char text[16], *argv[] = { words()[0] ? words()[0] : "bloodcast", NULL };
+        char text[16], *argv[] = { words()[0] ? words()[0] : "omakey", NULL };
         snprintf(text, sizeof text, "%d", fd);
         setenv("BLOODCAST_CARRIED", text, 1);
         keep_open("BLOODCAST_LOCK", lock);
@@ -473,7 +480,7 @@ void bloodcast_choose(uint64_t row) {
 
 // --- Opening at login
 
-static char *autostart_path(void) { return bloodcast_format("%s/autostart/bloodcast.desktop", bloodcast_config_home()); }
+static char *autostart_path(void) { return bloodcast_format("%s/autostart/omakey.desktop", bloodcast_config_home()); }
 
 // 0 no, 1 yes.
 uint64_t bloodcast_login_item(void) {
@@ -493,7 +500,7 @@ uint64_t bloodcast_set_login_item(uint64_t on) {
         mkdir(bloodcast_config_home(), 0700);
         mkdir(folder, 0755);
         free(folder);
-        char *text = bloodcast_format("[Desktop Entry]\nType=Application\nName=Bloodcast\nIcon=bloodcast\nExec=\"%s\" --autostart\nTerminal=false\nX-GNOME-Autostart-enabled=true\n", bloodcast_self_path());
+        char *text = bloodcast_format("[Desktop Entry]\nType=Application\nName=Omakey\nIcon=omakey\nExec=\"%s\" --autostart\nTerminal=false\nX-GNOME-Autostart-enabled=true\n", bloodcast_self_path());
         char *fresh = bloodcast_format("%s.new", path);
         FILE *f = fopen(fresh, "we");
         bool ok = f && fputs(text, f) >= 0;
@@ -548,7 +555,7 @@ static void notified(DBusMessage *answer, void *data) {
 // Says `text` for `ms`. With a `sound`, by its name in the desktop's theme, it stays in the desktop's list after that.
 static void notify(const char *text, int32_t ms, const char *sound) {
     DBusMessage *call = dbus_message_new_method_call("org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications", "Notify");
-    const char *name = "Bloodcast", *icon = "bloodcast", *body = "";
+    const char *name = "Omakey", *icon = "omakey", *body = "";
     uint32_t replaces = 0;
     dbus_bool_t yes = TRUE;
     DBusMessageIter all, list;

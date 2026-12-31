@@ -87,7 +87,7 @@ pub struct Pane {
     pub recording: bool = false
     /// A recorded shortcut to try out.
     pub try_hotkey: str = ""
-    /// What it is for: a target of the Shortcuts page, or `""` for Bloodcast itself.
+    /// What it is for: a target of the Shortcuts page, or `""` for Omakey itself.
     pub record_for: str = ""
     /// What the large keys on General say, after what they said before, and how often that has changed.
     pub keys: Vec<str> = []
@@ -148,6 +148,9 @@ pub struct Pane {
     /// The same for the words of the search on a Mac, which change only once they have faded.
     pub words_light: Option<bool> = .None
     /// The color that the user chose for the system, or 0 for none. Ask `accent_of`.
+    pub foreground: u32 = 0xa9b1d6
+    pub selection: u32 = 0x292e42
+    pub background: u32 = 0x1a1b26
     pub accent: u32 = 0
     /// Another window has the keyboard. Nothing in this one is colored then, as on a Mac.
     pub behind: bool = false
@@ -513,7 +516,7 @@ pub enum Control {
     Slide { key: str, value: i64 }
     /// A field for a passphrase, which shows only how long it is. A Mac asks in a sheet instead.
     Secret { key: str, value: str }
-    /// A shortcut that a click records anew. `""` is the one that opens Bloodcast.
+    /// A shortcut that a click records anew. `""` is the one that opens Omakey.
     Keys { target: str, caps: str }
 }
 
@@ -753,7 +756,7 @@ pub fn form(s: State) -> str {
         put(mut out, ["S", said_page(s, page_at(i).label()), page_symbol(page_at(i))])
     }
     for p in s.problems { put(mut out, ["P", s.tongue.say(p)]) }
-    if about { put(mut out, ["H", "Bloodcast", if s.pane.version.len() > 0u64 { s.tongue.say("Version ${s.pane.version}") } else { "" }, s.tongue.say("Made in Blood")]) }
+    if about { put(mut out, ["H", "Omakey", if s.pane.version.len() > 0u64 { s.tongue.say("Version ${s.pane.version}") } else { "" }, s.tongue.say("Made in Blood")]) }
     if table {
         for n in SHOWN { put(mut out, ["N", s.tongue.say(n)]) }
         let rows = binding_rows(s)

@@ -13,3 +13,4 @@
 .freebuff/
 /bloodcast-intel
 __pycache__/
+/omarchy/node_modules/

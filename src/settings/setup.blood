@@ -69,7 +69,7 @@ pub enum Begun {
 
 /// What a start does about it. Nobody is there to see it unless it was by hand, so that it waits for the search.
 pub fn start_setup(mut s: State, first: bool, how: Begun) {
-    if s.sandbox { return }
+    if s.sandbox || s.os is .Linux { return }
     if s.habits.any(|h| h.key == SHOWN_KEY) { s.prefs.opening = "shown" }
     if !opening_due(s.prefs.opening, first, s.news.own) {
         resume_setup(mut s)
@@ -216,7 +216,7 @@ pub fn setup_title(s: State) -> str {
 
 pub fn setup_line(s: State) -> str {
     match s.setup.step {
-        0 => if s.by_hand { "In your desktop’s settings, add a shortcut that runs “bloodcast toggle”" } else if s.setup.refused.len() > 0u64 { "${said_keys(s, s.setup.refused)} is taken. Choose another" } else { "It opens Bloodcast from anywhere" }
+        0 => if s.by_hand { "In your desktop’s settings, add a shortcut that runs “omakey toggle”" } else if s.setup.refused.len() > 0u64 { "${said_keys(s, s.setup.refused)} is taken. Choose another" } else { "It opens Omakey from anywhere" }
         1 => "You can change all of this in Settings"
         _ => "Or type anything"
     }

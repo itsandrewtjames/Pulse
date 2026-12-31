@@ -623,7 +623,7 @@ pub struct Foot {
 
 /// `problems` are those that Bloodcast found in its files.
 pub fn Editor.foot(e: Editor, problems: Vec<str>) -> Foot {
-    if e.locked { return Foot { say: "This file is not plain text, so Bloodcast leaves it alone", bad: true } }
+    if e.locked { return Foot { say: "This file is not plain text, so Omakey leaves it alone", bad: true } }
     if e.asks is .Leave { return Foot { say: "Save what you changed?", yes: "Save", no: "Don’t Save" } }
     if e.asks is .Theirs { return Foot { say: "Another app changed this file", bad: true, yes: "Keep Mine", no: "Load Theirs" } }
     if e.said.len() > 0u64 { return Foot { say: e.said.clone(), bad: e.said_bad } }

@@ -69,7 +69,7 @@ priv fn row_paint(mut v: ui.View<Msg>, s: State, k: Inks, menu: bool, grown: f32
         row: v.style(ui.Style { bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pad: ui.Insets { left: ROW_PAD, right: ROW_PAD }, opacity: faded, ..row })
         dot: v.style(ui.Style { bg: .Some(ink_of(k.base, 0.45, 0.55)), radius: 1.5 })
         // The shape of the icon in it, and as far from it on every side.
-        glide: v.style(ui.Style { bg: .Some(wash(k.base, 0.034, 0.065)), radius: ROW_RADIUS, corners: .Squircle })
+        glide: v.style(ui.Style { bg: .Some(if linux { ui.Color.from_rgb(s.pane.selection, 1.0) } else { wash(k.base, 0.034, 0.065) }), radius: if linux { 0.0 } else { ROW_RADIUS }, corners: .Squircle })
         tile: v.style(tile_face(s, faded))
         tile_sel: v.style(tile_face(s, 1.0))
         tile_glide: v.style(ui.Style { bg: .Some(wash(k.base, 0.050, 0.08)), radius: s.mode.grid().round, corners: .Squircle })

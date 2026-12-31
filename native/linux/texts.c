@@ -27,7 +27,7 @@ static unsigned forgotten;
 static _Atomic uint64_t unread;
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 
-static char *cache_path(void) { return bloodcast_format("%s/bloodcast/screenshots.tsv", bloodcast_cache_home()); }
+static char *cache_path(void) { return bloodcast_format("%s/omakey/screenshots.tsv", bloodcast_cache_home()); }
 
 // --- What is known, sorted by path. The caller holds the lock.
 
@@ -69,7 +69,7 @@ static void save(void) {
         bloodcast_add(&all, line);
         free(line);
     }
-    char *path = cache_path(), *fresh = bloodcast_format("%s.new", path), *folder = bloodcast_format("%s/bloodcast", bloodcast_cache_home());
+    char *path = cache_path(), *fresh = bloodcast_format("%s.new", path), *folder = bloodcast_format("%s/omakey", bloodcast_cache_home());
     mkdir(bloodcast_cache_home(), 0700), mkdir(folder, 0700);
     int fd = open(fresh, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
     bool whole = fd >= 0 && write(fd, all.data ?: "", all.len) == (ssize_t)all.len;

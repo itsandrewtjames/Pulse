@@ -62,7 +62,7 @@ pub fn deed_entries() -> Vec<SystemEntry> {
         SystemEntry { name: "Show All Hidden Apps", deed: .Some(.ShowHidden), symbol: "eye" }
         SystemEntry { name: "Quit All Other Apps", deed: .Some(.QuitOthers), symbol: "quit", confirm: true }
         SystemEntry { name: "Quit All Apps", deed: .Some(.QuitAll), symbol: "quit", confirm: true }
-        SystemEntry { name: "Quit Bloodcast", deed: .Some(.Quit), symbol: "quit", confirm: true }
+        SystemEntry { name: "Quit Omakey", deed: .Some(.Quit), symbol: "quit", confirm: true }
     ]
 }
 

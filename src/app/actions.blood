@@ -111,7 +111,7 @@ priv fn read_copied(stamp: i64, most: u64, files: bool) -> Option<str> needs { N
 fn copies_for(s: State, pieces: Vec<Piece>) -> Result<Vec<str>, str> needs { Native } {
     let most: u64 = oldest_copy(pieces)
     let stamp = Native.clipboard_stamp()
-    if stamp < 0 { return .Err("What you copied last is secret, so Bloodcast does not fill it in") }
+    if stamp < 0 { return .Err("What you copied last is secret, so Omakey does not fill it in") }
     let out: Vec<str> = []
     if s.fill_stamp != 0 && stamp == s.fill_stamp {
         // This is what was filled in last. The user copied nothing since, and means what they copied before.
@@ -433,7 +433,7 @@ fn execute_action(mut s: State, mut sh: ui.Window, move act: Action) needs { ui.
                 rebuild(mut s)
                 say(mut s, "Moved to the Trash")
             } else {
-                complain(mut s, s.os.pick("macOS did not let Bloodcast move it to the Trash. Try it in Finder", "It could not be moved to the Trash. Try it in your file manager"))
+                complain(mut s, s.os.pick("macOS did not let Omakey move it to the Trash. Try it in Finder", "It could not be moved to the Trash. Try it in your file manager"))
             }
             s.dirty = true
         }

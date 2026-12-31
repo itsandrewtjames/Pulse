@@ -427,7 +427,7 @@ pub fn plan_move(spot: Spot, window: Front, areas: Vec<Frame>, moved: Vec<Moved>
     let area = areas[at]
     let now = window.frame
     if spot is .Restore {
-        let .Some(i) = moved.find_index(|m| m.id == window.id && is_near(m.after, now)) else { return .Stays("Bloodcast has not moved this window") }
+        let .Some(i) = moved.find_index(|m| m.id == window.id && is_near(m.after, now)) else { return .Stays("Omakey has not moved this window") }
         let back = moved[i].before
         return .To(kept_on(back, areas[display_of(back, areas)]))
     }

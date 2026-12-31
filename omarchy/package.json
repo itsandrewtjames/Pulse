@@ -1,0 +1,9 @@
+{
+  "name": "omakey-chat",
+  "version": "1.0.0",
+  "license": "MIT",
+  "dependencies": {
+    "dompurify": "3.5.2",
+    "marked": "18.4.5"
+  }
+}

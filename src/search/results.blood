@@ -370,31 +370,31 @@ pub fn view_named(kind: str) -> Option<Mode> {
 /// What else a command of Bloodcast's own is found by.
 priv fn command_words(kind: str) -> str {
     match kind {
-        "clipboard" => "Bloodcast, Paste Copy Copied Pasteboard"
-        "screenshots" => "Bloodcast, Screen Captures"
-        "apps" => "Bloodcast, Applications Programs, Launchpad, App Library Drawer Grid, Show All Apps, Show Apps"
-        "emoji" => "Bloodcast, Smileys, Special Characters, Unicode"
-        "windows" => "Bloodcast, Switch Windows"
-        "menus" => "Bloodcast, Menu Bar"
-        "bookmarks" => "Bloodcast, Favorites"
-        "events" => "Bloodcast, Calendar Agenda Schedule, Meetings Appointments, Next Event Meeting"
+        "clipboard" => "Omakey, Paste Copy Copied Pasteboard"
+        "screenshots" => "Omakey, Screen Captures"
+        "apps" => "Omakey, Applications Programs, Launchpad, App Library Drawer Grid, Show All Apps, Show Apps"
+        "emoji" => "Omakey, Smileys, Special Characters, Unicode"
+        "windows" => "Omakey, Switch Windows"
+        "menus" => "Omakey, Menu Bar"
+        "bookmarks" => "Omakey, Favorites"
+        "events" => "Omakey, Calendar Agenda Schedule, Meetings Appointments, Next Event Meeting"
         "projects" => "Repositories Repos Workspaces Folders, Code Editor IDE, Cursor IntelliJ JetBrains"
         "processes" => "Kill Force Quit Stop Activity Task Manager, CPU Memory RAM Usage, Listening Ports"
         "downloads" => "Newest Recent Last Download, Files"
         "command" => "Terminal, Shell, Console Prompt, Command Line, Execute Script, Bash Zsh Cmd >"
-        "notes" => "Bloodcast, Memo Jot Write Down Scratchpad"
+        "notes" => "Omakey, Memo Jot Write Down Scratchpad"
         "new-note" => "Create Add Save Write Jot, Quick Note, Memo"
         "new-snippet" => "Create Add Save"
         "new-link" => "Create Add Save, Quicklinks, Quick Link"
         "new-script" => "Create Add Save, Script Commands, Shell Bash Python"
-        "settings" => "Bloodcast, Preferences Prefs Options"
-        "shortcuts" => "Bloodcast, Hotkeys Keyboard, Global Shortcuts, Settings"
-        "import" => "Bloodcast, Snippets Quicklinks, Move Switch Migrate Transfer Raycast Tinycast, Export"
+        "settings" => "Omakey, Preferences Prefs Options"
+        "shortcuts" => "Omakey, Hotkeys Keyboard, Global Shortcuts, Settings"
+        "import" => "Omakey, Snippets Quicklinks, Move Switch Migrate Transfer Raycast Tinycast, Export"
         "market" => "Store Marketplace Add-on Plugin"
         "examples" => "Help ?, How To, Examples Tips Tricks"
         "guide" => "Help Manual Documentation Docs ?, How To"
         "about" => "Version, Check for Updates, Updates Upgrade, Changelog"
-        _ => "Bloodcast"
+        _ => "Omakey"
     }
 }
 
@@ -442,7 +442,7 @@ priv fn add_builtin(mut out: Vec<ResultItem>, s: State, f: Search) {
             action, score, key, section: "Commands"
         })
     }
-    for (row, words) in [(notes_row(s), "Bloodcast, Changelog, Release Notes"), (update_row(s), "Bloodcast, New Version Upgrade")] {
+    for (row, words) in [(notes_row(s), "Omakey, Changelog, Release Notes"), (update_row(s), "Omakey, New Version Upgrade")] {
         let .Some(r) = row else { continue }
         let .Some(score) = rank(f, own_score(f, s, r.title, words), -10, "") else { continue }
         let item = r.clone()
@@ -494,7 +494,7 @@ priv fn add_system(mut out: Vec<ResultItem>, s: State, f: Search, every: bool) {
 /// The open windows, in the order in which they lie on top of each other.
 priv fn add_windows(mut out: Vec<ResultItem>, s: State, f: Search) {
     if s.windows.powers & MUST_ASK != 0u64 {
-        add(mut out, ResultItem { kind: .Command, title: "Allow Bloodcast to See Windows", payload: "windows", action: .AllowPaste, section: "Windows" })
+        add(mut out, ResultItem { kind: .Command, title: "Allow Omakey to See Windows", payload: "windows", action: .AllowPaste, section: "Windows" })
         return
     }
     for w in s.windows.open {

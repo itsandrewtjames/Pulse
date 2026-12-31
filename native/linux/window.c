@@ -450,7 +450,7 @@ uint64_t HOST(set_visible)(uint64_t handle, uint64_t visible) {
     // It has a look at the screen before the window is on it.
     if (visible && !bloodcast_gpu_of(w)) {
         // An empty box that keeps the keyboard would be worse than nothing.
-        static const char text[] = "Bloodcast can't draw. This computer has no driver for OpenGL ES 3, which Mesa brings";
+        static const char text[] = "Omakey can't draw. This computer has no driver for OpenGL ES 3, which Mesa brings";
         bloodcast_tell((const uint8_t *)text, sizeof text - 1);
         return 0;
     }
@@ -632,9 +632,9 @@ static void lay_shade(Window *w, float alpha) {
 uint64_t HOST(set_glass)(uint64_t handle, const GlassKnobs *knobs, uint64_t len) {
     Window *w = window_of(handle);
     if (!w || !len) return 0;
-    w->look.panel_radius = knobs->corner_radius;
+    w->look.panel_radius = 0;
     w->look.clear = knobs->style == 1;
-    w->look.backdrop = true;
+    w->look.backdrop = false;
     if ((w->kind & WINDOW_KIND_MASK) != WINDOW_PANEL) {
         // Settings. What scrolls fades at both ends if there is any `frost_opacity`.
         w->look.settings = true;

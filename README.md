@@ -1,64 +1,46 @@
-<img src="assets/icon.png" alt="Bloodcast" width="80">
+# Omakey
 
-# Bloodcast
+A Blood launcher and Quick Chat for Omarchy, forked from [Bloodcast](https://github.com/ChloeVPin/Bloodcast). The Linux launcher uses the Omarchy palette, fontconfig monospace face, square edges and opaque surfaces.
 
-A small launcher for macOS and Linux, written in [Blood](https://github.com/anomalyco/blood), with Liquid Glass. It opens apps, answers what you type, keeps your clipboard history, finds files and screenshots, moves windows, and runs your own commands and [extensions](https://github.com/ChloeVPin/Bloodcast-extensions).
+![Omakey search in Tokyo Night](docs/omakey.png)
 
-**What you copy stays in memory, on your computer.** Bloodcast never sends it anywhere, and writes it to disk only if you turn that on, encrypted.
+## Use it
 
-## Install
+Open **Omakey** from your application list or run `omakey`. Press Ctrl+K on a result for more actions. The launcher retains Bloodcast’s app and file search, calculator, clipboard history, commands, snippets and extensions.
 
-### macOS
+Use **Alt+Q** (Option+Q) for Quick Chat after binding it below. Sign in once in your browser with ChatGPT or choose **Use device code**. If you close the browser early, open Quick Chat again and cancel to retry.
 
-Download the zip for your Mac from [Releases](https://github.com/ChloeVPin/Bloodcast/releases/latest), open it and move Bloodcast to Applications. `apple-silicon` is for a Mac with an M1 or later, `intel` for one with an Intel processor: About This Mac, in the Apple menu, says which you have. It runs on macOS 15 and later. The Liquid Glass is Apple's own, which macOS has since version 26; before that the window looks plainer.
+- Enter sends a message. Shift+Enter inserts a line break. Ctrl+Shift+V inserts the Wayland primary selection for review before sending.
+- Ctrl+K searches conversation titles and messages. Pin, rename or delete a chat from history.
+- Ctrl+N starts fresh. Turn on Temporary before the first message to skip saving that conversation. Esc returns from a panel or hides the overlay. Hiding retains the current conversation in memory.
+- Think requests higher reasoning effort. Copy individual answers or code blocks, stop a request, or retry the most recent answer.
 
-Or use [Homebrew](https://brew.sh), which picks the right one:
+## Build and install
 
-```sh
-brew install --cask chloevpin/tap/bloodcast
-```
-
-> [!WARNING]
-> **Bloodcast is not notarized, which means Apple has not checked it. macOS blocks each version you download until you allow it.** Try to open it once, then choose Open Anyway in System Settings, Privacy & Security. Notarizing needs a paid Apple Developer membership, which Bloodcast doesn't have.
->
-> **Why a zip and not a dmg?** A dmg would be blocked in the same way. Both only carry the app, and the zip has `Bloodcast.app` directly inside.
->
-> **Why does `make-app.sh` build the app and not download and install it?** A download would be blocked. An app you build on your own Mac isn't a download, so it opens without that step. The `cp` line below then puts it in Applications. If you don't want to build anything, use the zip or Homebrew.
-
-To build it yourself, you need a Mac with Apple silicon, Apple's command line tools and Blood 0.0.23. Build with the macOS 26 SDK or later to get Liquid Glass.
+The Omarchy build targets Linux and Wayland with layer-shell. Use Blood 0.0.23, Clang 19 or newer, Wayland protocols, pkg-config, the Linux development libraries in [package.blood](package.blood), Python with PyGObject, GTK 4, gtk4-layer-shell, WebKitGTK 6, Node.js and npm. Quick Chat uses the system Codex CLI at `/usr/bin/codex` (tested with 0.180.0). The install script builds the Blood executable and extension runner and installs them with the chat assets and desktop entries under `~/.local`.
 
 ```sh
-git clone https://github.com/ChloeVPin/Bloodcast
-cd Bloodcast
-./scripts/make-app.sh
-cp -R dist/Bloodcast.app /Applications/
-open /Applications/Bloodcast.app
+git clone https://github.com/itsandrewtjames/Omakey
+cd Omakey
+export PATH="$(scripts/get-blood.sh "$HOME/.cache/omakey/blood-0.0.23"):$PATH"
+./omarchy/install.sh
+/usr/bin/python omarchy/test_chat.py
 ```
 
-### Linux
+In `~/.config/hypr/bindings.lua`, replace any existing Alt+Q binding with this line, then run `hyprctl reload`.
 
-```sh
-curl -fsSL https://raw.githubusercontent.com/ChloeVPin/Bloodcast/main/scripts/install-linux.sh | sh
+```lua
+o.bind("ALT + Q", "Omakey Quick Chat", os.getenv("HOME") .. "/.local/bin/omakey chat")
 ```
 
-It installs the package for your system, or puts Bloodcast into your home folder where there is none. Run it again to update.
+The upstream packaging scripts still target Bloodcast. Use the Omarchy installer for this fork.
 
-To do it by hand, take a file from [Releases](https://github.com/ChloeVPin/Bloodcast/releases/latest) and run `sudo apt install ./bloodcast-*.deb`, `sudo dnf install ./bloodcast-*.rpm`, or the `install.sh` in the `.tar.gz`. If Ubuntu's App Center answers a double click on the `.deb` with "Something went wrong", any of these still works. What differs from the Mac is in the [guide](docs/guide.md#on-linux).
+## History and privacy
 
-## Usage
+Blood prepares conversation context. A GTK and WebKit host runs the local chat interface and manages sign-in, subprocesses and history. It starts a fresh `codex exec --ephemeral` for each reply, with separate Codex and SQLite homes, user configuration ignored, shell and app tools disabled, and no session resume. It never opens a ChatGPT conversation through the web app. The current question and up to 20 recent exchanges within a 120,000-byte context budget go to OpenAI for processing. Provider retention and account limits still apply.
 
-Press **Option+Space**, or Alt+Space on Linux, type a few letters, press **Return**. **Cmd+K**, or Ctrl+K, or a right click shows what else you can do with a result. Type `?` to see what it understands.
+Omakey stores history as plaintext in `~/.local/state/omakey/chat/history.json` with owner-only permissions. Authentication state is under the adjacent `codex/` directory. These paths follow XDG_STATE_HOME. Signing out keeps local history. Temporary mode skips the history file. Anything explicitly copied may appear in desktop clipboard managers.
 
-It speaks 50 languages besides English, such as Chinese, Spanish and Arabic, and follows the one of your computer. Settings, General has another one.
+## Credits
 
-<img src="docs/screenshot.png" alt="The search as it opens, in black and glass" width="600">
-
-## Documentation
-
-[Guide](docs/guide.md) · [Extensions](docs/extensions.md) · [Architecture](docs/architecture.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
-
-## License
-
-[MIT](LICENSE). Icons, and the bolt in the logo, by [IconMCP](https://iconmcp.com), also [MIT](THIRD_PARTY.md).
-
-<a href="https://www.buymeacoffee.com/chloevalesquez" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" style="height: 60px !important;width: 217px !important;" ></a>
+Original launcher by ChloeVPin under the [MIT license](LICENSE). See [third-party notices](THIRD_PARTY.md) and the license files installed alongside Marked and DOMPurify.

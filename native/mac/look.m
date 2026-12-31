@@ -53,6 +53,7 @@ float bloodcast_solid(void) {
 // control of macOS goes by it on its own. Here is what else has to know.
 
 // The color as 0xRRGGBB, or 0 while it is Bloodcast's own.
+uint64_t bloodcast_palette(uint64_t index) { return 0; }
 uint64_t bloodcast_desktop_colors(void) {
     static bool known, was_dark;
     static uint64_t is;

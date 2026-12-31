@@ -815,97 +815,30 @@ static void draw_images(BloodcastGpu *g, const ImageInst *all, size_t at, uint32
     }
 }
 
-// --- The panel's glass, kept until what lies behind the window changes
-
-// Light from what lies around gets into the glass on the panel, also from beside the window, as on a Mac.
-static void look_around(BloodcastGpu *g, const BehindPicture *b, const Picture *desktop, int level) {
-    g->near_level = 0;
-    int w = (int)ceilf((g->on.w_pt + 2.0f * AROUND_PT) / AROUND_BY), h = (int)ceilf((g->on.h_pt + 2.0f * AROUND_PT) / AROUND_BY);
-    if (!picture(&g->around, w, h, GL_RGBA8)) return;
-    const Program *p = use(g->s, P_SMALLER, (float)w, (float)h, 1.0f);
-    if (!p) return;
-    draw_into(&g->around);
-    float by = b->scale / (float)(1 << level), scale = g->on.scale, at = AROUND_PT / AROUND_BY;
-    bind(0, desktop->tex);
-    p_glUniform4f(p->part, (float)desktop->w, (float)desktop->h, (float)desktop->w, (float)desktop->h);
-    p_glUniform4f(p->at, b->x / (float)(1 << level) - AROUND_PT * by, b->y / (float)(1 << level) - AROUND_PT * by, AROUND_BY * by, AROUND_BY * by);
-    Box all = {0.0f, 0.0f, (float)w, (float)h};
-    fill(p, all);
-    bind(0, g->under.tex);
-    p_glUniform4f(p->part, (float)g->under.w, (float)g->under.h, (float)g->under.w, (float)g->under.h);
-    p_glUniform4f(p->at, -AROUND_PT * scale, -AROUND_PT * scale, AROUND_BY * scale, AROUND_BY * scale);
-    fill(p, (Box){at, at, at + g->on.w_pt / AROUND_BY, at + g->on.h_pt / AROUND_BY});
-    float reach;
-    g->near_level = soften(g->s, &g->near, g->around.tex, w, h, &all, 1, 16.0f / AROUND_BY, &reach);
-}
-
-// What is behind the window, blurred for `rect` of it. Returns the level that is in, or 0 when nothing can be seen.
-static int soften_behind(BloodcastGpu *g, const BloodcastLook *l, Box rect, Softened *soft) {
-    const BehindPicture *b = l->backdrop ? bloodcast_behind_picture(g->behind) : NULL;
-    if (!b || !g->desktop) return 0;
-    Box all = {b->x + rect.x0 * b->scale, b->y + rect.y0 * b->scale, b->x + rect.x1 * b->scale, b->y + rect.y1 * b->scale};
-    float reach;
-    all = grown(all, AROUND_PT * b->scale);
-    return soften(g->s, soft, g->desktop, g->desktop_w, g->desktop_h, &all, 1, bloodcast_pane_of(l).soft * b->scale, &reach);
-}
-
-// Draws the glass of a window that takes `rect`, in points of the frame, and has round corners of `r`. The picture begins
-// `aside` points before the frame on each side.
-static void draw_pane(BloodcastGpu *g, const BloodcastLook *l, const Picture *to, float aside, Box rect, float r, const Softened *soft, int level) {
-    float a = l->scrim[3], scale = g->on.scale;
-    GlassKind kind = l->clear ? GLASS_CLEAR : GLASS_REGULAR;
-    QuadInst q = {.rect = {rect.x0 + aside, rect.y0 + aside, rect.x1 - rect.x0, rect.y1 - rect.y0}, .kind = QUAD_GLASS};
-    q.radii = (H4){(_Float16)r, (_Float16)r, (_Float16)r, (_Float16)r};
-    q.border = (H4){1.0f, (_Float16)kind, 0.0f, 1.0f};
-    q.second_ink = (H4){(_Float16)l->clear_pt, (_Float16)l->scrim_low, 0.0f, 0.0f};
-    for (int i = 0; i < 3; i++) q.fill[i] = (_Float16)(linear((uint8_t)lroundf(fminf(fmaxf(l->scrim[i], 0.0f), 1.0f) * 255.0f)) * a);
-    q.fill.w = (_Float16)a;
-    const struct { uint8_t lead[LEAD]; QuadInst q; } sent = {.q = q};
-    p_glBufferData(GL_ARRAY_BUFFER, sizeof sent, &sent, GL_STREAM_DRAW);
-    Optics o = bloodcast_pane_of(l);
-    if (!level && l->blurs && !l->more_contrast) {
-        // The compositor lays this over what it blurred, which comes to nearly the same colours.
-        float through = (o.white - o.black) * o.ceiling_large * (1.0f - o.fill), flat = (o.black * (1.0f - o.fill) + o.fill) / (1.0f - through);
-        o.face[0] = o.face[1] = o.face[2] = fminf(flat, 1.0f);
-        o.face[3] = 1.0f - through;
-    }
-    p_glDisable(GL_BLEND);
-    const Program *p = use(g->s, level ? P_GLASS : P_GLASS_PLAIN, (float)to->w / scale, (float)to->h / scale, scale);
+// Omarchy surfaces are opaque. Scene composition takes sRGB here.
+static void draw_pane(const Picture *to) {
+    unsigned c = bloodcast_palette(0);
     draw_into(to);
-    if (!p) return;
-    p_glUniform4fv(p->optics, sizeof o / 16, (const GLfloat *)&o);
-    p_glUniform4f(p->wide, 0.0f, 0.0f, 0.0f, 0.0f);
-    p_glUniform1f(p->panel, 1.0f);
-    if (level) {
-        const BehindPicture *b = bloodcast_behind_picture(g->behind);
-        bind(0, g->desktop);
-        bind(4, soft->level[level].tex);
-        p_glUniform4f(p->at, b->x - aside * b->scale, b->y - aside * b->scale, b->scale, b->scale);
-        p_glUniform4f(p->part, (float)g->desktop_w, (float)g->desktop_h, 1.0f / (float)(1 << level), 0.0f);
-    }
-    draw(g->s, P_QUAD, LEAD, 1);
+    p_glClearColor((c >> 16) / 255.f, ((c >> 8) & 255) / 255.f, (c & 255) / 255.f, 1);
+    p_glClear(GL_COLOR_BUFFER_BIT);
 }
 
-static void drop_pane(BloodcastGpu *g) {
-    drop_soft(&g->pane);
-    g->pane_level = 0;
-}
+static void drop_pane(BloodcastGpu *g) { drop_soft(&g->pane); }
 
 static void draw_under(BloodcastGpu *g) {
-    const BloodcastLook *l = &g->look;
-    const bool stale = g->under_stale || !g->under.fbo || g->under.w != g->scene.w || g->under.h != g->scene.h;
-    if ((!stale && g->swung == l->swing) || !picture(&g->under, g->scene.w, g->scene.h, GL_RGBA8)) return;
-    g->under_stale = false;
-    g->swung = l->swing;
-    Box all = {0.0f, 0.0f, g->on.w_pt, g->on.h_pt};
-    // While it swings only the bend is new, and what is behind it stays blurred as it is.
-    if (stale || !g->pane_level) g->pane_level = soften_behind(g, l, all, &g->pane);
-    draw_pane(g, l, &g->under, 0.0f, all, fmaxf(l->panel_radius, 0.0f), &g->pane, g->pane_level);
-    if (stale) {
-        g->near_level = 0;
-        if (g->pane_level && !l->more_contrast) look_around(g, bloodcast_behind_picture(g->behind), &g->pane.level[g->pane_level], g->pane_level);
+    if (!picture(&g->under, g->scene.w, g->scene.h, GL_RGBA8)) return;
+    // Draw outside the scrolling content's fade mask.
+    if (!g->look.settings) {
+        unsigned edge = bloodcast_palette(3);
+        int inset = (int)lroundf(2 * g->on.scale);
+        draw_into(&g->under);
+        p_glClearColor((edge >> 16) / 255.f, ((edge >> 8) & 255) / 255.f, (edge & 255) / 255.f, 1);
+        p_glClear(GL_COLOR_BUFFER_BIT);
+        p_glEnable(GL_SCISSOR_TEST);
+        p_glScissor(inset, inset, g->scene.w - 2 * inset, g->scene.h - 2 * inset);
     }
-    if (l->swing == 0.0f) drop_pane(g);
+    draw_pane(&g->under);
+    p_glDisable(GL_SCISSOR_TEST);
 }
 
 // --- Frames
@@ -957,7 +890,16 @@ static bool draw_scene(BloodcastGpu *g, const BloodcastFrame *f) {
     memset(lead, 0, LEAD);
     if (!sort(&stream, &quads, f->quads, f->quad_count, sizeof *f->quads, quad_key) || !sort(&stream, &tris, f->tris, f->tri_count, sizeof *f->tris, tri_key)
         || !sort(&stream, &images, f->images, f->image_count, sizeof *f->images, image_key) || !(lead = more(&stream, sizeof(StrokeInst))) || !memset(lead, 0, sizeof(StrokeInst)) || !sort(&stream, &strokes, f->strokes, f->stroke_count, sizeof *f->strokes, stroke_key)) return false;
-    quiet_rings(g, (QuadInst *)(stream.bytes + quads.at), f->quad_count);
+    // Turn the host's glass controls into flat surfaces before uploading the frame.
+    QuadInst *controls = (QuadInst *)(stream.bytes + quads.at);
+    unsigned surface = bloodcast_palette(4);
+    for (uint32_t i = 0; i < f->quad_count; i++) {
+        QuadInst *q = &controls[i];
+        if (q->kind != QUAD_GLASS && q->kind != QUAD_GLASS_PILL) continue;
+        q->kind = QUAD_RECT;
+        q->border = q->radii = q->second_ink = (H4){0};
+        q->fill = (H4){linear(surface >> 16), linear((surface >> 8) & 255), linear(surface & 255), 1};
+    }
     size_t letters_at = stream.len = (stream.len + 15) & ~(size_t)15;
     if (letters.len) {
         void *to = more(&stream, letters.len);
@@ -1013,8 +955,7 @@ static void draw_flow(BloodcastGpu *g, GLuint fbo, int w, int h, bool flip) {
         BloodcastLook *l = &g->flow.looks[i];
         if (!i) *l = g->look;
         l->blurs = g->look.blurs;
-        if (g->flow.level[i] < 0) g->flow.level[i] = soften_behind(g, l, grown((Box){fminf(0.0f, f->x), fminf(0.0f, f->y), fmaxf(g->on.w_pt, f->x + f->w), fmaxf(g->on.h_pt, f->y + f->h)}, 4.0f), &g->flow.soft[i]);
-        if (picture(&g->flow.pane[i], w, h, GL_RGBA8)) draw_pane(g, l, &g->flow.pane[i], aside, rect, f->radius, &g->flow.soft[i], g->flow.level[i]);
+        if (picture(&g->flow.pane[i], w, h, GL_RGBA8)) draw_pane(&g->flow.pane[i]);
     }
     const Program *p = use(g->s, P_FLOW, (float)w, (float)h, scale);
     p_glBindFramebuffer(GL_FRAMEBUFFER, fbo);

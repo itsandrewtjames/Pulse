@@ -4,7 +4,7 @@
 namespace bloodcast
 
 priv const BINDINGS_FILE: str = "bindings.tsv"
-priv const BINDINGS_HEAD: str = "# Bloodcast aliases and shortcuts, one per line: target<TAB>alias<TAB>shortcut\n# Change them in Settings, Shortcuts, or here and then press Cmd+R.\n"
+priv const BINDINGS_HEAD: str = "# Omakey aliases and shortcuts, one per line: target<TAB>alias<TAB>shortcut\n# Change them in Settings, Shortcuts, or here and then press Cmd+R.\n"
 
 /// What a new file of them starts with.
 fn bindings_head(os: Os) -> str { os.pick(BINDINGS_HEAD, BINDINGS_HEAD.replace("Cmd+R", "Ctrl+R")) }
@@ -94,7 +94,7 @@ pub fn parse_bindings(text: str, launcher: str, mut problems: Vec<str>) -> Vec<B
             let problem = if parse_hotkey(b.shortcut) is .None {
                 "has an unknown shortcut"
             } else if same_shortcut(b.shortcut, launcher) {
-                "has the shortcut that opens Bloodcast"
+                "has the shortcut that opens Omakey"
             } else if out.find_index(|o| same_shortcut(o.shortcut, b.shortcut)) is .Some(_) {
                 "has a shortcut that an earlier line has"
             } else if shortcut_count(out) >= MAX_SHORTCUTS {
@@ -197,9 +197,9 @@ pub fn alias_owner(s: State, alias: str, target: str) -> Option<u64> {
     s.bindings.find_index(|b| b.target != target && same_alias(b.alias, alias))
 }
 
-/// What else `shortcut` would open, or `""` when it is free for `target`. An empty target is Bloodcast itself.
+/// What else `shortcut` would open, or `""` when it is free for `target`. An empty target is Omakey itself.
 pub fn shortcut_owner(s: State, shortcut: str, target: str) -> str {
-    if target.len() > 0u64 && same_shortcut(shortcut, s.prefs.hotkey) { return "Bloodcast" }
+    if target.len() > 0u64 && same_shortcut(shortcut, s.prefs.hotkey) { return "Omakey" }
     for b in s.bindings { if b.target != target && same_shortcut(b.shortcut, shortcut) { return target_name(s, b.target) } }
     ""
 }

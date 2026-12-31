@@ -9,7 +9,7 @@ pub const KEEP: [i64; 5] = [0, 1, 8, 24, 168]
 
 pub fn keep_label(hours: i64) -> str {
     match hours {
-        0 => "When Bloodcast quits"
+        0 => "When Omakey quits"
         1 => "After 1 hour"
         24 => "After 1 day"
         168 => "After 1 week"
@@ -26,8 +26,8 @@ pub fn paste_line(s: State) -> str {
     if s.pane.rights == 2u64 { return "${s.os.enter()} pastes into the app you came from" }
     if s.pane.rights == 1u64 { return "Only into the apps you chose in System Settings" }
     match s.pane.asked {
-        .Some(true) => s.os.pick("In System Settings, click + and choose Bloodcast", "Allow remote interaction in the window your desktop shows")
-        .Some(false) => s.os.pick("Turn on Bloodcast in the System Settings list", "This desktop lets no app paste")
+        .Some(true) => s.os.pick("In System Settings, click + and choose Omakey", "Allow remote interaction in the window your desktop shows")
+        .Some(false) => s.os.pick("Turn on Omakey in the System Settings list", "This desktop lets no app paste")
         .None => s.os.pick("Off until macOS allows it, like window commands and media keys", "Enter only copies until your desktop allows it")
     }
 }
@@ -46,17 +46,17 @@ priv fn general_groups(s: State) -> Vec<FormGroup> {
     let refused = s.refusal.len() > 0u64 && !s.by_hand && !recording
     let login = match s.pane.login {
         2 => "Allow it in System Settings, General, Login Items & Extensions"
-        3 => "Only when Bloodcast runs as an app"
+        3 => "Only when Omakey runs as an app"
         _ => "Starts hidden, ready for the shortcut"
     }
     let out: Vec<FormGroup> = [
         FormGroup { lead: true, rows: [
-            FormRow { key: "hotkey", title: "Open Bloodcast", sub: if s.by_hand { "In your desktop’s settings, add a shortcut that runs “bloodcast toggle”" } else if recording { "Esc cancels" } else if refused { "${s.refusal[0u64..find_ci(". ", s.refusal, 0u64) ?? s.refusal.len()]}. Click the shortcut to record another" } else { "Shows and hides it from any app. Click the keys to change them" }, bad: refused, also: "shortcut hotkey keyboard", controls: if s.by_hand { [] } else { [Control.Keys { target: "", caps: std.text.join(s.os.caps(s.prefs.hotkey), " ") }] } }
+            FormRow { key: "hotkey", title: "Open Omakey", sub: if s.by_hand { "In your desktop’s settings, add a shortcut that runs “omakey toggle”" } else if recording { "Esc cancels" } else if refused { "${s.refusal[0u64..find_ci(". ", s.refusal, 0u64) ?? s.refusal.len()]}. Click the shortcut to record another" } else { "Shows and hides it from any app. Click the keys to change them" }, bad: refused, also: "shortcut hotkey keyboard", controls: if s.by_hand { [] } else { [Control.Keys { target: "", caps: std.text.join(s.os.caps(s.prefs.hotkey), " ") }] } }
         ] }
     ]
     out.push(FormGroup { rows: [
         FormRow { key: "login", title: "Open at login", sub: login, bad: s.pane.login == 2u64, also: "start startup launch", controls: if s.pane.login == 3u64 { [] } else { [Control.Toggle { key: "login", on: s.pane.login != 0u64 }] } }
-        FormRow { key: "menu_bar", title: s.os.pick("Show in the menu bar", "Show in the system tray"), sub: if s.pane.no_tray { "This desktop has none. On GNOME, the AppIndicator extension adds one" } else { "A bolt that opens Bloodcast, a view or Settings" }, also: "icon", controls: [switch_of(s.prefs, .MenuBar)] }
+        FormRow { key: "menu_bar", title: s.os.pick("Show in the menu bar", "Show in the system tray"), sub: if s.pane.no_tray { "This desktop has none. On GNOME, the AppIndicator extension adds one" } else { "A bolt that opens Omakey, a view or Settings" }, also: "icon", controls: [switch_of(s.prefs, .MenuBar)] }
         FormRow { key: "paste", title: "Paste into other apps", sub: paste_line(s), also: "permission accessibility windows media keys", controls: [Control.Toggle { key: "switch:paste", on: pastes(s) }] }
     ] })
     let words: Vec<FormRow> = []
@@ -129,11 +129,11 @@ priv fn files_groups(s: State) -> Vec<FormGroup> {
                 FormRow { key: "files_in", title: "Look in", also: "folder scope where search files", controls: [Control.Choose { key: "files_in", value: s.prefs.files_in.clone(), choices: places }] }
                 FormRow { key: "files", title: "Show files in the main search", sub: "Below everything else, from three letters on", controls: [switch_of(s.prefs, .Files)] }
             ]
-            foot: s.os.pick("Bloodcast asks Spotlight, which keeps its list on this Mac. Folders you hide from Spotlight stay hidden here.", "Bloodcast looks through your folders itself, and keeps no list. Hidden folders and what Git ignores are left out.")
+            foot: s.os.pick("Omakey asks Spotlight, which keeps its list on this Mac. Folders you hide from Spotlight stay hidden here.", "Omakey looks through your folders itself, and keeps no list. Hidden folders and what Git ignores are left out.")
         }
         FormGroup { title: "Never show files from", more: [button("leave_add", "Add Folder")], rows: left }
         FormGroup { title: "Screenshots", rows: [FormRow { key: "read", title: "Find screenshots by their text", sub: if s.look.no_reader { "Install Tesseract to use this. It reads them here, into a private file" } else { s.os.pick("Read on this Mac and kept in a private file. Turning this off deletes it", "Tesseract reads them here, into a private file. Turning this off deletes it") }, also: "ocr image words", controls: [switch_of(s.prefs, .ReadScreenshots)] }] }
-        if s.os is .Linux { FormGroup { rows: [] } } else { FormGroup { rows: [FormRow { key: "access", title: "Something missing?", sub: "macOS may keep some folders from Bloodcast", also: "permission full disk access privacy", controls: [button("access", "Open System Settings")] }] } }
+        if s.os is .Linux { FormGroup { rows: [] } } else { FormGroup { rows: [FormRow { key: "access", title: "Something missing?", sub: "macOS may keep some folders from Omakey", also: "permission full disk access privacy", controls: [button("access", "Open System Settings")] }] } }
     ]
 }
 
@@ -160,7 +160,7 @@ priv fn search_groups(s: State) -> Vec<FormGroup> {
             if s.habits.len() > 0u64 { asking_row(s, .ResetRanking, ranking, "Reset", "Forget what you use most?", "Reset") } else { ranking }
         ] }
         FormGroup { title: "Calculator", rows: [FormRow { key: "currency", title: "Convert currencies", sub: rates_line(s), also: "money exchange rates online euro dollar", controls: [switch_of(s.prefs, .Currency)] }], foot: if s.prefs.currency { "For information, not for payments: a bank or a card uses its own rates." } else { "" } }
-        FormGroup { title: "Calendar", rows: [FormRow { key: "calendar", title: "Upcoming Events", sub: if s.pane.no_calendar { "Allow it in System Settings, Privacy & Security, Calendars" } else { "Today and the next 6 days" }, bad: s.pane.no_calendar, also: "meetings appointments agenda schedule permission", controls: if s.pane.no_calendar { [button("allow_calendar", "Open System Settings"), switch_of(s.prefs, .Calendar)] } else { [switch_of(s.prefs, .Calendar)] } }], foot: "Bloodcast shows your upcoming events. It only reads them, and keeps nothing." }
+        FormGroup { title: "Calendar", rows: [FormRow { key: "calendar", title: "Upcoming Events", sub: if s.pane.no_calendar { "Allow it in System Settings, Privacy & Security, Calendars" } else { "Today and the next 6 days" }, bad: s.pane.no_calendar, also: "meetings appointments agenda schedule permission", controls: if s.pane.no_calendar { [button("allow_calendar", "Open System Settings"), switch_of(s.prefs, .Calendar)] } else { [switch_of(s.prefs, .Calendar)] } }], foot: "Omakey shows your upcoming events. It only reads them, and keeps nothing." }
         import_entry(s)
     ] { out.push(g.clone()) }
     let hidden = [FormRow { key: "hidden:${h.0}", title: h.1.clone(), also: "ignored disabled excluded", controls: [button("unhide:${h.0}", "Show Again")] } for h in hidden_names(s)]
@@ -174,7 +174,7 @@ priv fn about_groups(s: State) -> Vec<FormGroup> {
         FormGroup { rows: [
             FormRow { key: "updates", title: "Check for updates", sub: "Asks GitHub for the latest version every four hours", controls: if s.prefs.updates { [button("check_now", "Check Now"), switch_of(s.prefs, .Updates)] } else { [switch_of(s.prefs, .Updates)] } }
             FormRow { key: "releases", title: news_line(s), also: "new version", controls: [button("log", "What’s New"), button("releases", "See Releases")] }
-        ], foot: "Bloodcast goes online only for this, for What’s New, exchange rates and extensions. No account, no tracking." }
+        ], foot: "Omakey goes online only for this, for What’s New, exchange rates and extensions. No account, no tracking." }
         FormGroup { rows: [
             FormRow { key: "opening", title: "Opening and setup", also: "welcome intro onboarding tour first start", controls: [button("opening", "Play Again")] }
             if is_as_it_came(s) { preset } else { asking_row(s, .ResetSettings, preset, "Reset", "Go back to the default settings?", "Reset") }

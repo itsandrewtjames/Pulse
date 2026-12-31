@@ -71,7 +71,7 @@ pub fn is_walking(s: State) -> bool { walk_now(s) is .Some(_) }
 
 /// What there is to say about a folder that shows nothing.
 priv fn bare_note(f: Folder) -> str {
-    if !f.read { "" } else if f.shut { "Bloodcast can’t look into it" } else if f.inside.len() == 0u64 { "Empty" } else if f.inside.all(|e| e.name.starts_with(".")) { "Only hidden files" } else { "" }
+    if !f.read { "" } else if f.shut { "Omakey can’t look into it" } else if f.inside.len() == 0u64 { "Empty" } else if f.inside.all(|e| e.name.starts_with(".")) { "Only hidden files" } else { "" }
 }
 
 /// The folder itself or whatever is at the typed path, then what the folder has: names that begin with what is typed, and

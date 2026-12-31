@@ -4,84 +4,48 @@
 #include "settings.h"
 #include "window.h"
 
-typedef enum { UNKNOWN, LIGHT, DARK } Ground;
+#include <sys/stat.h>
 
-static Ground by_name(char *theme) {
-    if (!theme || !*theme) return UNKNOWN;
-    return strcasestr(theme, "dark") || strcasestr(theme, "noir") || strcasestr(theme, "black") ? DARK : LIGHT;
+// Keep the last complete palette while Omarchy replaces the theme directory.
+static unsigned palette[] = {0x1a1b26, 0xa9b1d6, 0x292e42, 0x7aa2f7, 0x24283b};
+static void refresh(void) {
+    static char *path;
+    static struct stat last;
+    if (!path) {
+        const char *state = getenv("XDG_STATE_HOME");
+        path = state && *state == '/' ? bloodcast_format("%s/omarchy/current/theme/colors.toml", state)
+            : bloodcast_format("%s/.local/state/omarchy/current/theme/colors.toml", bloodcast_home());
+    }
+    struct stat st;
+    if (stat(path, &st) || (st.st_ino == last.st_ino && st.st_mtim.tv_sec == last.st_mtim.tv_sec &&
+                           st.st_mtim.tv_nsec == last.st_mtim.tv_nsec)) return;
+    FILE *file = fopen(path, "r");
+    if (!file) return;
+    const char *keys[] = {"background", "foreground", "selection", "accent", "lighter_background"};
+    unsigned next[5] = {0}, seen = 0;
+    char line[512], key[64], hex[7];
+    while (fgets(line, sizeof line, file)) {
+        if (sscanf(line, " %63[a-z_] = %*[\"'#]%6[0-9a-fA-F]", key, hex) != 2 || strlen(hex) != 6) continue;
+        for (int i = 0; i < 5; i++) if (!strcmp(key, keys[i])) {
+            next[i] = strtoul(hex, NULL, 16);
+            seen |= 1u << i;
+        }
+    }
+    fclose(file);
+    if ((seen & 11) != 11) return;
+    if (!(seen & 4)) next[2] = next[0];
+    if (!(seen & 16)) next[4] = next[2];
+    memcpy(palette, next, sizeof next);
+    last = st;
 }
 
-static Ground named(char *theme) {
-    Ground is = by_name(theme);
-    free(theme);
-    return is;
-}
+uint64_t bloodcast_palette(uint64_t index) { return index < 5 ? palette[index] : 0; }
 
-// The color behind the words of KDE's windows, as "35,38,41".
-static Ground by_paper(void) {
-    char *said = bloodcast_config_entry("kdeglobals", "Colors:Window", "BackgroundNormal");
-    int r, g, b;
-    Ground is = said && sscanf(said, "%d,%d,%d", &r, &g, &b) == 3 ? (299 * r + 587 * g + 114 * b < 128000 ? DARK : LIGHT) : UNKNOWN;
-    free(said);
-    return is;
-}
-
-static Ground by_gtk(const char *file) {
-    char *wish = bloodcast_config_entry(file, "Settings", "gtk-application-prefer-dark-theme");
-    bool dark = wish && (*wish == '1' || !strcasecmp(wish, "true"));
-    free(wish);
-    return dark ? DARK : named(bloodcast_config_entry(file, "Settings", "gtk-theme-name"));
-}
-
-static Ground without_portal(void) {
-    Ground is = by_name(getenv("GTK_THEME"));
-    if (!is && bloodcast_desktop() == DESKTOP_KDE) is = by_paper();
-    if (!is) is = named(bloodcast_x_setting("Net/ThemeName"));
-    if (!is) is = by_gtk("gtk-4.0/settings.ini");
-    if (!is) is = by_gtk("gtk-3.0/settings.ini");
-    if (!is) is = by_paper();
-    return is;
-}
-
-// On the first start of all nothing tells how it was the last time, and the opening should not begin in the wrong look.
-static void hear_it_once(void) {
-    static bool done;
-    if (done) return;
-    done = true;
-    char *was = bloodcast_settings_known() || !bloodcast_bus() ? NULL : bloodcast_kept("ground");
-    const uint64_t until = bloodcast_now_ns() + 800000000;
-    while (!was && !bloodcast_settings_known() && bloodcast_bus() && bloodcast_now_ns() < until) bloodcast_pump(20);
-    free(was);
-}
-
-// Whether the desktop is light. What the user chose instead only Blood has to know: each window is told, see `set_theme`.
-uint64_t bloodcast_appear(uint64_t how) { return hear_it_once(), (void)how, bloodcast_desktop_colors() >> 24; }
-
-// Whether the desktop is light, as 1 << 24, and its accent color below that, or 0 for one it does not say.
 uint64_t bloodcast_desktop_colors(void) {
-    static Ground other, last;
-    static uint64_t looked;
-    const char *scheme = bloodcast_setting("color-scheme"), *accent = bloodcast_setting("accent-color");
-    Ground is = scheme && *scheme == '1' ? DARK : scheme && *scheme == '2' ? LIGHT : UNKNOWN;
-    // Before the desktop has answered, it is as it was the last time.
-    if (!is && !last && !bloodcast_settings_known() && bloodcast_bus()) {
-        char *was = bloodcast_kept("ground");
-        is = !was ? UNKNOWN : *was == 'd' ? DARK : LIGHT;
-        free(was);
-    }
-    // One without a wish of its own still has a theme.
-    if (!is) is = by_name((char *)bloodcast_setting("gtk-theme"));
-    if (!is) {
-        const uint64_t now = bloodcast_now_ns();
-        if (!looked || now - looked > 1000000000ull) looked = now, other = without_portal();
-        is = other;
-    }
-    // A desktop is light unless it is told otherwise. Somebody who has put their own together, and set nothing, gets the
-    // look that Bloodcast is known for.
-    if (!is) is = bloodcast_desktop() == DESKTOP_OTHER ? DARK : LIGHT;
-    if (is != last && bloodcast_settings_known()) {
-        last = is;
-        bloodcast_keep("ground", is == DARK ? "dark" : "light");
-    }
-    return (is == LIGHT ? 1u << 24 : 0) | (accent ? (uint32_t)strtoul(accent, NULL, 16) & 0xFFFFFF : 0);
+    refresh();
+    unsigned c = palette[0];
+    bool light = 299*(c>>16) + 587*((c>>8)&255) + 114*(c&255) > 128000;
+    return palette[3] | ((uint64_t)light << 24);
 }
+
+uint64_t bloodcast_appear(uint64_t how) { return bloodcast_desktop_colors() >> 24; }

@@ -72,9 +72,9 @@ priv const MAX_SNIPPET: u64 = 1000000
 /// In a quicklink URL, stands for the typed text.
 pub const QUERY_MARK: str = "{query}"
 
-priv const COMMANDS: str = "# Bloodcast commands (one per line: name<TAB>kind<TAB>value)\n# kind: url opens in the default browser, shell runs through zsh, app opens a path.\n# Write shell show to see what it prints, shell copy to copy that,\n# shell tell for its last line only, and confirm after any kind to be asked first.\n# {query} asks what to put there. The first five urls with it are also offered for whatever you type.\n# Between the parts goes a tab, not spaces.\nSearch Google\turl\thttps://www.google.com/search?q={query}\nGitHub\turl\thttps://github.com\nHacker News\turl\thttps://news.ycombinator.com\nOpen config folder\tshell\topen ~/.bloodcast\n"
+priv const COMMANDS: str = "# Omakey commands (one per line: name<TAB>kind<TAB>value)\n# kind: url opens in the default browser, shell runs through zsh, app opens a path.\n# Write shell show to see what it prints, shell copy to copy that,\n# shell tell for its last line only, and confirm after any kind to be asked first.\n# {query} asks what to put there. The first five urls with it are also offered for whatever you type.\n# Between the parts goes a tab, not spaces.\nSearch Google\turl\thttps://www.google.com/search?q={query}\nGitHub\turl\thttps://github.com\nHacker News\turl\thttps://news.ycombinator.com\nOpen config folder\tshell\topen ~/.bloodcast\n"
 
-priv const WELCOME: str = "Welcome to Bloodcast\n\nSnippets are plain files in ~/.bloodcast/snippets. Type part of a file name in Bloodcast, then press Return to paste or copy its text.\n\nCommands live in ~/.bloodcast/commands.tsv.\n"
+priv const WELCOME: str = "Welcome to Omakey\n\nSnippets are plain files in ~/.bloodcast/snippets. Type part of a file name in Omakey, then press Return to paste or copy its text.\n\nCommands live in ~/.bloodcast/commands.tsv.\n"
 
 /// The commands to start with. `folder` is where the user's own files are.
 pub fn default_commands(os: Os, folder: str) -> str {
@@ -373,7 +373,7 @@ pub fn own_address(typed: str) -> Mapped {
     let v = typed.trim()
     if v == "~" || v.starts_with("~/") || v.starts_with("/") { return Mapped { kind: "app", value: v.clone() } }
     let mark = unknown_mark(v)
-    if mark.len() > 0u64 { return Mapped { bad: "Bloodcast can’t fill in $mark" } }
+    if mark.len() > 0u64 { return Mapped { bad: "Omakey can’t fill in $mark" } }
     let own = ""
     for p in read_pieces(v) { if p is .Plain(t) { own.push(t) } }
     if own.contains(" ") || !(own.contains(".") || own.contains(":") || v.starts_with("{")) { return Mapped { bad: "Type a web address, such as example.com, or a path" } }
@@ -507,13 +507,13 @@ pub fn builtin_commands() -> Vec<CommandEntry> {
         CommandEntry { name: "New Snippet", kind: "new-snippet", value: "file-text" }
         CommandEntry { name: "New Link", kind: "new-link", value: "link" }
         CommandEntry { name: "New Script", kind: "new-script", value: "terminal" }
-        CommandEntry { name: "Bloodcast Settings", kind: "settings", value: "sliders" }
+        CommandEntry { name: "Omakey Settings", kind: "settings", value: "sliders" }
         CommandEntry { name: "Import from a File", kind: "import", value: "import" }
         CommandEntry { name: "Shortcuts & Aliases", kind: "shortcuts", value: "keyboard" }
         CommandEntry { name: "Extensions", kind: "market", value: "sparkles" }
         CommandEntry { name: "What You Can Type", kind: "examples", value: "idea" }
-        CommandEntry { name: "Bloodcast Guide", kind: "guide", value: "book" }
-        CommandEntry { name: "About Bloodcast", kind: "about", value: "info" }
+        CommandEntry { name: "Omakey Guide", kind: "guide", value: "book" }
+        CommandEntry { name: "About Omakey", kind: "about", value: "info" }
         CommandEntry { name: "Reload Your Files", kind: "reload", value: "refresh" }
     ]
 }
