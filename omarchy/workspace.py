@@ -103,7 +103,7 @@ def allowed_link(url):
     )
 
 
-def compose(host, route, text):
+def compose(host, route, text, ticket=None):
     if route == "prompt" and text != "Quick Chat":
         items = BUILTINS + host.prefs.get("commands", [])
         cmd = next((c for c in items if c["name"] == text), None)
@@ -113,24 +113,33 @@ def compose(host, route, text):
         prompt = cmd["prompt"]
         host.emit_ui(
             compose=dict(
+                inline=ticket is not None,
+                ticket=ticket,
+                contextKind="selection"
+                if "{selection}" in prompt
+                else cmd.get("context"),
                 text=prompt.replace("{selection}", "[attached selection]"),
                 command=text,
                 model=cmd.get("model", ""),
                 paste=cmd.get("output") == "paste",
             )
         )
-        kind = "selection" if "{selection}" in prompt else cmd.get("context")
-        if kind:
-            host.context.request(kind)
     elif route == "image":
-        host.emit_ui(compose={"text": ""})
-        host.emit_ui(contextImage="data:image/png;base64," + text)
+        host.emit_ui(compose={"text": "", "image": "data:image/png;base64," + text})
     elif route == "path":
         from pathlib import Path
 
-        host.emit_ui(compose={"text": ""})
-        host.context.path(Path(text))
-    elif route in ("terminal", "clipboard"):
+        if "\n" in text:
+            host.emit_ui(
+                compose={"text": "", "context": {"name": "File paths", "text": text}}
+            )
+        else:
+            import uuid
+
+            marker = uuid.uuid4().hex
+            host.emit_ui(compose={"text": "", "ticket": marker})
+            host.context.path(Path(text), marker)
+    elif route in ("terminal", "clipboard", "snippet", "note", "command"):
         if route == "terminal":
             host.last_terminal = text
         if not text.strip():
@@ -142,7 +151,7 @@ def compose(host, route, text):
             compose={
                 "text": PROMPTS[6][1] if route == "terminal" else "",
                 "context": {
-                    "name": "Terminal output" if route == "terminal" else "Clipboard",
+                    "name": "Terminal output" if route == "terminal" else route.title(),
                     "text": text,
                 },
             }

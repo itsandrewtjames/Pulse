@@ -171,6 +171,7 @@ def request(messages, deep=False, folder=None):
     prompt = prompt.replace(
         "Do not run tools or access files.",
         "Use only the tools explicitly enabled for this request.",
+        1,
     )
     count = sum(
         json.loads(line).get("images", 0) for line in prompt.split("\n")[1:] if line
@@ -353,6 +354,7 @@ class Chat(Overlay):
     def resize(self, mode):
         width, height = {
             "compact": (740, 164),
+            "draft": (740, 246),
             "chat": (800, 574),
             "wide": (1040, 700),
         }[mode]
@@ -371,6 +373,8 @@ class Chat(Overlay):
     def do_activate(self):
         if not self.window or not self.window.get_visible():
             self.context.capture_target()
+        elif self.context.recorder:
+            self.context.end_voice(False)
         super().do_activate()
 
     def compose(self, action, parameter):
@@ -624,9 +628,13 @@ class Chat(Overlay):
                     DATA / "preferences.json", data["preferences"]
                 )
             elif action == "command":
-                workspace.compose(self, "prompt", data["name"])
+                workspace.compose(self, "prompt", data["name"], data.get("ticket"))
             elif action == "context":
-                self.context.request(data["kind"])
+                self.context.request(data["kind"], data.get("ticket"))
+            elif action == "recordVoice":
+                self.context.request("dictation", data.get("ticket"), record=True)
+            elif action == "endVoice":
+                self.context.end_voice(data.get("keep") is True)
             elif action == "paste":
                 self.context.paste(data["text"])
             elif action == "resize":
@@ -665,6 +673,7 @@ class Chat(Overlay):
                 self.stop()
                 self.emit_ui(stopped=True)
             elif action == "hide":
+                self.context.end_voice(False)
                 self.window.set_visible(False)
             elif action == "quit":
                 self.stop()

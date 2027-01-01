@@ -19,6 +19,17 @@ class InlineThread:
 
 class ContextTests(unittest.TestCase):
     def setUp(self):
+        # Never let a missing mock touch microphones, clipboard or desktop tools.
+        guard = patch.object(
+            context.subprocess, "Popen", side_effect=AssertionError("Unmocked process")
+        )
+        guard.start()
+        self.addCleanup(guard.stop)
+        runtime = patch.dict(
+            context.os.environ, {"XDG_RUNTIME_DIR": tempfile.gettempdir()}
+        )
+        runtime.start()
+        self.addCleanup(runtime.stop)
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
         self.host = Mock()
@@ -274,9 +285,41 @@ class ContextTests(unittest.TestCase):
             context={"name": "Selection", "text": "selected"}
         )
 
+    def test_dictation_requires_separate_consent(self):
+        with patch.object(context.shutil, "which", return_value="/mock/speech"):
+            self.bridge.request("dictation", 42)
+        self.host.emit_ui.assert_called_once_with(voicePrompt="Hex", ticket=42)
+        self.assertFalse(self.bridge.busy)
+
+    def test_voice_transcribes_only_the_owned_file_then_removes_it(self):
+        with (
+            patch.object(
+                context.shutil,
+                "which",
+                side_effect=lambda name: None if name == "hex" else "/mock/tool",
+            ),
+            patch.object(context.subprocess, "Popen") as start,
+            patch.object(
+                context, "_bounded_command", return_value=b'{"text":"sample"}'
+            ) as decode,
+        ):
+            start.return_value.poll.return_value = 0
+            self.bridge.request("dictation", record=True)
+            wav = Path(start.call_args.args[0][-1])
+            wav.write_bytes(b"x" * 200)
+            self.bridge.end_voice(True)
+            self.assertFalse(wav.exists())
+            self.assertEqual(
+                decode.call_args.args[0], ["superwhisper", "transcribe", str(wav)]
+            )
+            self.assertEqual(
+                self.host.emit_ui.call_args.kwargs, {"dictation": "sample"}
+            )
+
     def test_dictation_retains_busy_state_until_stop(self):
         with (
             patch.object(self.bridge, "capabilities", return_value=["dictation"]),
+            patch.object(context.shutil, "which", return_value="/mock/hex"),
             patch.object(
                 context,
                 "_bounded_command",
@@ -284,7 +327,7 @@ class ContextTests(unittest.TestCase):
             ),
             patch.object(self.bridge, "_dictation_dialog") as dialog,
         ):
-            self.bridge.request("dictation")
+            self.bridge.request("dictation", record=True)
         self.assertTrue(self.bridge.recording)
         self.assertTrue(self.bridge.busy)
         dialog.assert_called_once()
@@ -303,13 +346,14 @@ class ContextTests(unittest.TestCase):
     def test_dictation_will_not_stop_another_recording(self):
         with (
             patch.object(self.bridge, "capabilities", return_value=["dictation"]),
+            patch.object(context.shutil, "which", return_value="/mock/hex"),
             patch.object(
                 context,
                 "_bounded_command",
                 return_value=b'{"capture":{"recording":"dictation"}}',
             ) as command,
         ):
-            self.bridge.request("dictation")
+            self.bridge.request("dictation", record=True)
         self.assertEqual(command.call_count, 1)
         self.assertFalse(self.bridge.recording)
         self.assertFalse(self.bridge.busy)
@@ -326,6 +370,31 @@ class ContextTests(unittest.TestCase):
         command.assert_called_once_with(
             ["hex", "dictation", "stop", "--print"], limit=96_000, timeout=3
         )
+
+    def test_close_during_focus_check_prevents_paste(self):
+        target = {"address": "0x123", "pid": 15, "class": "editor"}
+        self.bridge.target = "0x123"
+        self.bridge.target_identity = (15, "editor")
+        with (
+            patch.object(context.shutil, "which", return_value="/bin/tool"),
+            patch.object(context, "_window_info", return_value=target),
+            patch.object(context, "_bounded_command"),
+            patch.object(
+                context.time, "sleep", side_effect=lambda *_: self.bridge.close()
+            ),
+            patch.object(context.subprocess, "run") as run,
+        ):
+            self.bridge.paste("do not paste")
+        run.assert_not_called()
+
+    def test_reused_window_identity_never_attaches(self):
+        self.bridge.target = "0x123"
+        self.bridge.target_identity = (15, "editor")
+        with patch.object(
+            context, "_window_info", return_value={"pid": 16, "class": "editor"}
+        ):
+            with self.assertRaises(context.ContextError):
+                self.bridge._read_source("window")
 
     def test_paste_checks_identity_and_focus_before_typing(self):
         target = {"address": "0x123", "pid": 15, "class": "editor"}

@@ -1,0 +1,125 @@
+// Exercise the actual WebKit page with a deterministic, offline host.
+const { chromium } = require("playwright-core");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const assets = {
+  "marked.umd.js": "node_modules/marked/lib/marked.umd.js",
+  "purify.min.js": "node_modules/dompurify/dist/purify.min.js",
+  "chat.css": "chat.css",
+  "index.html": "index.html",
+  "chat.js": "chat.js",
+  "preferences.js": "preferences.js",
+};
+(async () => {
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
+  });
+  try {
+    const errors = [];
+    const page = await browser.newPage({
+      viewport: { width: 800, height: 574 },
+    });
+    page.setDefaultTimeout(3500);
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.route("**/*", (route) => {
+      const url = new URL(route.request().url());
+      const file = assets[url.pathname.slice(1)];
+      if (url.hostname !== "pulse.test" || !file) return route.abort();
+      return route.fulfill({ path: path.join(__dirname, file) });
+    });
+    await page.addInitScript(() => {
+      window.sent = [];
+      window.webkit = {
+        messageHandlers: {
+          pulse: { postMessage: (s) => sent.push(JSON.parse(s)) },
+        },
+      };
+    });
+    const receive = (data) => page.evaluate((d) => window.receive(d), data);
+    const events = (action) =>
+      page.evaluate((a) => window.sent.filter((e) => e.action === a), action);
+    const enter = async (text) => {
+      const input = page.locator("#input");
+      await input.fill(text);
+      await input.press("Enter");
+    };
+    await page.goto("https://pulse.test/index.html");
+    await receive({
+      chats: [],
+      signed: false,
+      preferences: { commands: [], memoryEnabled: true },
+    });
+    await page.click("#account");
+    await page.getByText("Use device code").click();
+    await page.getByRole("button", {name:"Cancel", exact: true}).click();
+    await receive({ stopped: true });
+    assert(await page.getByText("Use device code").isVisible());
+    await receive({ signed: true });
+    await enter("first");
+    await page.click("#account");
+    assert(await page.getByText("Sign out").isDisabled());
+    await page.keyboard.press("Escape");
+    await receive({ error: "offline" });
+    await enter("second");
+    assert.deepEqual((await events("ask")).at(-1).messages, [
+      { role: "user", content: "second" },
+    ]);
+    await receive({ stopped: true });
+    await enter("third");
+    assert.equal((await events("ask")).at(-1).messages.length, 1);
+    await enter("fourth");
+    await receive({ delta: "part" });
+    await receive({ reply: "complete" });
+    assert.deepEqual(
+      (await events("ask")).at(-1).messages.map((m) => m.role),
+      ["user", "assistant", "user"],
+    );
+    await receive({ reply: "ok" });
+    await page.click("#new");
+    await page.click("#private");
+    await enter("private fixture");
+    await receive({ reply: "private response" });
+    assert(!JSON.stringify(await events("save")).includes("private fixture"));
+    assert.equal((await events("ask")).at(-1).memory, false);
+    await page.fill("#input", "unsent");
+    await page.click("#new");
+    await page.click("#actions");
+    await page.getByText("Restore previous draft", { exact: true }).click();
+    assert.equal(await page.inputValue("#input"), "unsent");
+    await page.keyboard.press("Control+Shift+v");
+    const { ticket } = (await events("context")).at(-1);
+    assert(ticket);
+    await page.click("#new");
+    await receive({
+      ticket,
+      context: { name: "Selection", text: "from old chat" },
+    });
+    await enter("different chat");
+    assert(
+      !JSON.stringify((await events("ask")).at(-1)).includes("from old chat"),
+    );
+    await receive({ reply: "answer" });
+    await page.fill("#input", "keep this");
+    await page.keyboard.press("Control+Shift+v");
+    const marker = (await events("context")).at(-1).ticket;
+    await receive({
+      compose: { ticket: marker, inline: true, text: "Review", paste: true },
+    });
+    assert.equal(await page.inputValue("#input"), "Review\nkeep this");
+    await page.press("#input", "Enter");
+    await receive({ reply: "paste result" });
+    assert(await page.getByText("Confirm paste").isVisible());
+    assert.equal((await events("paste")).length, 0);
+    await page.getByText("Confirm paste").click();
+    assert.equal((await events("paste")).at(-1).text, "paste result");
+    assert.deepEqual(errors, []);
+    console.log(
+      "Passed auth, recovery, queue, privacy, stale context, drafts, commands and paste",
+    );
+  } finally {
+    await browser.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

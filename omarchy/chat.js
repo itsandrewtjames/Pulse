@@ -56,22 +56,25 @@ let preferences = { model: "", provider: "codex", effort: "", deep: false, web: 
 let models = [], modelProvider = "codex", providerError = "", useWeb = false;
 let job = null, queue = [], reading = false, mode = "", popup = "", popupItems = [], selected = 0, popupSearch = null;
 let newTemporary = false, previewId = "", settingsOpen = false, streamFrame = 0;
-const parkedDrafts = [];
+let parkedDrafts = [];
 const drafts = new WeakMap();
-const emptyDraft = () => ({ text: "", images: [], contexts: [], paste: false });
+let draftSerial = 0;
+const emptyDraft = () => ({ ticket: ++draftSerial, text: "", images: [], contexts: [], paste: false });
 let newDraft = emptyDraft(), draft = newDraft;
 function savePrefs() { post("preferences", { preferences }); }
 function saveChats() { post("save", { chats }); }
 function error(message = "") {
   $("alert").hidden = !message;
   $("alert").textContent = message;
+  if (mode) layout();
 }
 function setMode(next) {
   if (mode === next) return;
   mode = next;
-  document.body.classList.remove("compact", "wide");
+  document.body.classList.remove("compact", "draft", "wide");
+  if (next === "draft") document.body.classList.add("compact");
   if (next !== "chat") document.body.classList.add(next);
-  $("workspace").hidden = next === "compact";
+  $("workspace").hidden = next === "compact" || next === "draft";
   post("resize", { mode: next });
 }
 function effectiveModel() { return draft.model || current?.model || preferences.model; }
@@ -85,7 +88,9 @@ function layout() {
   const history = !!preferences.historyOpen;
   $("sidebar").hidden = !history;
   $("history").setAttribute("aria-pressed", String(history));
-  setMode(settingsOpen || history ? "wide" : current || popup || queue.length || draft.images.length || draft.contexts.length || draft.editIndex !== undefined ? "chat" : "compact");
+  const expanded = current || popup || queue.length || draft.editIndex !== undefined;
+  const attached = draft.images.length || draft.contexts.length || !$("alert").hidden;
+  setMode(settingsOpen || history ? "wide" : expanded ? "chat" : attached ? "draft" : "compact");
   $("chat-title").textContent = current ? (current.temporary ? "Temporary chat" : current.title) : newTemporary ? "Temporary chat" : "Quick Chat";
   $("private").setAttribute("aria-pressed", String(current ? !!current.temporary : newTemporary));
   $("private").disabled = !!current;
@@ -101,6 +106,7 @@ function layout() {
   $("send").title = job ? "Queue message (Enter)" : "Send (Enter)";
 }
 function switchChat(chat) {
+  if (current?.temporary) parkDraft(draft, true, current);
   if (current) drafts.set(current, draft);
   else newDraft = draft;
   current = chat;
@@ -122,7 +128,8 @@ function parkDraft(value, temporary = false, chat = null) {
 function fresh() {
   if (current) {
     drafts.set(current, draft);
-    parkDraft(newDraft);
+    if (current.temporary) parkDraft(draft, true, current);
+    parkDraft(newDraft, newTemporary);
   } else parkDraft(draft, newTemporary);
   current = null;
   newDraft = emptyDraft();
@@ -168,7 +175,10 @@ function renderHistory() {
   const term = $("filter").value.trim().toLowerCase();
   const items = chats.filter((c) => !term || [c.title, ...c.messages.map((m) => m.content || "")].some((s) => s.toLowerCase().includes(term)));
   items.sort((a, b) => Number(!!b.pin) - Number(!!a.pin));
+  let section = "";
   for (const chat of items) {
+    const next = chat.pin ? "Pinned" : "Recent";
+    if (next !== section) { el(list, "div", next, "history-section"); section = next; }
     const row = el(list, "div", "", "row" + (current === chat ? " active" : ""));
     const open = btn(row, chat.title, () => switchChat(chat), "", false, "open-chat");
     open.replaceChildren();
@@ -200,6 +210,8 @@ function historyOptions(row, chat) {
       if (job?.chat === chat) { error("Stop this response before deleting the chat."); renderHistory(); return; }
       queue = queue.filter((q) => q.chat !== chat);
       chats = chats.filter((c) => c !== chat);
+      parkedDrafts = parkedDrafts.filter((entry) => entry.chat !== chat);
+      renderQueue();
       if (current === chat) fresh();
       saveChats(); renderHistory();
     }, "trash");
@@ -233,13 +245,13 @@ function renderAttachments() {
     const photo = el(open, "img");
     photo.src = image.thumb; photo.alt = image.name;
     el(tile, "span", image.name);
-    btn(tile, "Remove " + image.name, () => { draft.images = draft.images.filter((i) => i !== image); renderAttachments(); }, "close", true);
+    btn(tile, "Remove " + image.name, () => { draft.images = draft.images.filter((i) => i !== image); renderAttachments(); layout(); }, "close", true);
   }
   for (const context of draft.contexts) {
     const tile = el(box, "div", "", "attachment context-chip");
     tile.append(icon("context"));
     btn(tile, context.name, () => inspectContext(context), "", false);
-    btn(tile, "Remove " + context.name, () => { draft.contexts = draft.contexts.filter((c) => c !== context); renderAttachments(); }, "close", true);
+    btn(tile, "Remove " + context.name, () => { draft.contexts = draft.contexts.filter((c) => c !== context); renderAttachments(); layout(); }, "close", true);
   }
   box.hidden = !box.children.length;
   $("attach").disabled = reading || draft.images.length >= MAX_IMAGES;
@@ -247,7 +259,7 @@ function renderAttachments() {
 async function prepareImage(file) {
   if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) throw Error("Choose a PNG, JPEG or WebP image.");
   if (file.size > 20 * 1024 * 1024) throw Error("Choose an image under 20 MB.");
-  const photo = new Image(), url = URL.createObjectURL(file);
+  const photo = new Image(), url = file.data || URL.createObjectURL(file);
   try {
     photo.src = url;
     await photo.decode();
@@ -264,7 +276,7 @@ async function prepareImage(file) {
     if (data.length > 24 * 1024 * 1024) throw Error("Image is too large. Try a smaller one.");
     const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
     return { id, name: file.name || "Clipboard image", thumb, data };
-  } finally { URL.revokeObjectURL(url); }
+  } finally { if (!file.data) URL.revokeObjectURL(url); }
 }
 async function attach(files) {
   if (!files.length || reading) return;
@@ -360,6 +372,7 @@ function scrollBottom() { main.scrollTop = main.scrollHeight; }
 function addMessage(message, index, streaming = false) {
   const article = el(main, "article");
   article.dataset.index = String(index);
+  article.dataset.role = message.role;
   const head = el(article, "div", "", "message-head");
   head.append(icon(message.role === "assistant" ? "pulse" : "user"));
   el(head, "span", message.role === "assistant" ? "Pulse" : "You");
@@ -423,7 +436,11 @@ function saveMessageText(message) {
   return [message.content, context].filter(Boolean).join("\n\n");
 }
 function sendRequest(chat, options) {
-  const recent = chat.messages.slice(-41);
+  // A cancelled or interrupted request can leave an unanswered question. Keep it
+  // visible for retry, but send only complete pairs plus the current user turn.
+  const recent = chat.messages.filter((m, i, all) =>
+    m.role !== "user" || all[i + 1]?.role !== "user"
+  ).slice(-41);
   const messages = recent.map((m) => ({ role: m.role, content: saveMessageText(m) }));
   let room = MAX_IMAGES;
   for (let i = recent.length - 1; i >= 0 && room; i--) {
@@ -465,6 +482,7 @@ function finishRequest(data) {
   if (typeof data.reply === "string") job.message.content = data.reply;
   const done = job;
   const follow = isAtBottom();
+  const offerPaste = done.chat.messages.at(-1)?.paste && data.reply;
   if (done.message.content) done.chat.messages.push(done.message);
   if (!done.chat.temporary) saveChats();
   job = null;
@@ -477,6 +495,8 @@ function finishRequest(data) {
   }
   layout(); renderHistory(); renderQueue();
   if (data.error) error(data.error);
+  if (popup === "account") openAccount();
+  if (offerPaste && current === done.chat && !queue.length && !popup && !settingsOpen) confirmPaste(data.reply);
   if (queue.length && !auth && !data.error && !data.stopped) {
     const next = queue.shift();
     startRequest(next);
@@ -484,9 +504,10 @@ function finishRequest(data) {
 }
 function submit(confirmed = false) {
   if (reading) return;
-  if (preferences.provider === "codex" && !signed) { openAccount(); return; }
+  if (auth) { openAccount(); return; }
   const text = draft.text.trim();
   if (!text && !draft.images.length && !draft.contexts.length) return;
+  if (preferences.provider === "codex" && !signed) { openAccount(); return; }
   if (!confirmed && draft.editIndex !== undefined && draft.editIndex < current.messages.length - 1) {
     showChoices("Save edited message", [
       { label: "Replace later turns", icon: "edit", run: () => { closePopup(); submit(true); } },
@@ -523,7 +544,8 @@ function renderQueue() {
 function editMessage(index) {
   if (job?.chat === current) return error("Wait for this response before editing the chat.");
   const message = current.messages[index];
-  draft = { text: message.content, images: [...(message.images || [])], contexts: [...(message.contexts || [])], paste: !!message.paste, editIndex: index };
+  parkDraft(draft, !!current.temporary, current);
+  draft = { ticket: ++draftSerial, text: message.content, images: [...(message.images || [])], contexts: [...(message.contexts || [])], paste: !!message.paste, editIndex: index };
   drafts.set(current, draft);
   syncDraft(); input.focus();
 }
@@ -531,7 +553,7 @@ function retryMessage(index) {
   if (!current || job?.chat === current) return;
   const userIndex = current.messages[index].role === "user" ? index : index - 1;
   if (userIndex < 0) return;
-  const run = () => { closePopup(); enqueue({ chat: current, index: userIndex + 1, options: requestOptions() }); };
+  const run = () => { closePopup(); enqueue({ chat: current, index: userIndex + 1, options: requestOptions() }); useWeb = false; layout(); };
   if (userIndex + 1 < current.messages.length - 1) {
     showChoices("Retry response", [{ label: "Replace later turns", icon: "retry", run }, { label: "Cancel", icon: "close", run: closePopup }]);
   } else run();
@@ -628,13 +650,23 @@ function confirmPaste(text) {
   const panel = popupShell("Paste answer", "paste");
   const field = el(panel, "textarea", "", "context-preview");
   field.value = text; field.readOnly = true; field.setAttribute("aria-label", "Answer to paste");
-  btn(panel, "Confirm paste", () => { closePopup(); post("paste", { text }); }, "paste", false, "primary");
+  el(panel, "p", "This replaces the clipboard and pastes into the previous app.", "empty-note");
+  btn(panel, "Confirm paste", () => { closePopup(); post("paste", { text }); }, "paste", false, "primary").focus();
   btn(panel, "Cancel", closePopup);
 }
+let voiceTimer;
+function endVoice(keep) {
+  clearTimeout(voiceTimer);
+  $("voice").close();
+  post("endVoice", {keep});
+}
+$("use-voice").onclick = () => endVoice(true);
+$("discard-voice").onclick = () => endVoice(false);
+$("voice").oncancel = (event) => { event.preventDefault(); endVoice(false); };
 function requestContext(kind) {
   closePopup();
   error();
-  post("context", { kind });
+  post("context", { kind, ticket: draft.ticket });
 }
 const contextKinds = [
   ["selection", "Selected text"], ["clipboard", "Clipboard"], ["screenshot", "Screenshot"],
@@ -651,7 +683,7 @@ function contextItems() {
 function contextMenu() { showChoices("Add context", contextItems(), { search: true }); }
 function runCommand(name) {
   closePopup();
-  post("command", { name });
+  post("command", { name, ticket: draft.ticket });
 }
 function quickCommands() {
   return [
@@ -676,8 +708,12 @@ function commandItems() {
     run: () => runCommand(c.name)
   }));
 }
+function lastAnswer() {
+  return current?.messages.findLast((m) => m.role === "assistant")?.content;
+}
 function actionItems() {
   return [
+    ...(lastAnswer() ? [{label:"Paste last answer",icon:"paste",hint:"Ctrl+Shift+Enter",run:()=>confirmPaste(lastAnswer())}] : []),
     { label: "New chat", icon: "plus", hint: "Ctrl+N", run: fresh },
     { label: "Search history", icon: "history", run: () => toggleHistory(true) },
     { label: "Add context", icon: "context", run: contextMenu },
@@ -780,7 +816,7 @@ function openAccount() {
     btn(list, "Cancel", () => post("cancel"));
   } else if (signed) {
     el(list, "p", "Signed in to ChatGPT.", "empty-note");
-    btn(list, "Sign out", () => login("logout"));
+    btn(list, "Sign out", () => login("logout")).disabled = !!job;
   } else {
     el(list, "p", "Sign in to use ChatGPT.", "empty-note");
     btn(list, "Sign in with ChatGPT", () => login("login"));
@@ -788,7 +824,7 @@ function openAccount() {
   }
   btn(list, "Model settings", modelMenu, "model");
 }
-function login(action) { auth = action; deviceCode = ""; openAccount(); post(action); }
+function login(action) { if (job) return error("Wait for the current response or stop it first."); auth = action; deviceCode = ""; openAccount(); post(action); }
 $("history").onclick = () => toggleHistory();
 $("hide-history").onclick = () => toggleHistory(false);
 $("filter").oninput = renderHistory;
@@ -827,10 +863,13 @@ document.addEventListener("pointerdown", (e) => {
   if (popup && !$("popover").contains(e.target) && e.target !== input) closePopup();
 }, true);
 document.addEventListener("keydown", (e) => {
-  if (settingsOpen || document.querySelector("#pulse-settings")) return;
+  if (settingsOpen || $("voice").open || document.querySelector("#pulse-settings")) return;
   if (!$("lightbox").hidden) {
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeImage(); }
     return;
+  }
+  if (!popup && e.ctrlKey && e.shiftKey && e.key === "Enter" && lastAnswer()) {
+    e.preventDefault(); confirmPaste(lastAnswer()); return;
   }
   if (popup && e.key === "Escape") {
     e.preventDefault(); e.stopPropagation(); closePopup(); input.focus(); return;
@@ -895,17 +934,49 @@ function receive(data) {
     return;
   }
   if (data.compose) {
-    if (current) parkDraft(draft, !!current.temporary, current);
-    fresh();
     const composed = data.compose;
-    draft.text = composed.text || "";
+    if (composed.inline) {
+      if (composed.ticket !== draft.ticket) return;
+      draft.text = [composed.text, draft.text].filter(Boolean).join("\n");
+    } else {
+      if (current) parkDraft(draft, !!current.temporary, current);
+      fresh();
+      if (composed.ticket) draft.ticket = composed.ticket;
+      draft.text = composed.text || "";
+    }
     draft.paste = !!composed.paste;
     if (typeof composed.model === "string" && composed.model) {
       draft.model = composed.model;
       draft.deep = false; draft.effort = "";
     }
     if (composed.context) draft.contexts.push(composed.context);
-    syncDraft(); layout(); input.focus(); return;
+    syncDraft(); layout(); input.focus();
+    if (composed.contextKind) requestContext(composed.contextKind);
+    if (composed.image) receive({contextImage:composed.image});
+    return;
+  }
+  if (data.ticket !== undefined && data.ticket !== draft.ticket) {
+    error("The draft changed. Add context again to use it here.");
+    return;
+  }
+  if (data.voicePrompt) {
+    const panel = popupShell("Dictation", "voice-prompt");
+    el(panel, "p", "Start microphone capture using " + data.voicePrompt + "? Your speech provider’s processing and retention settings apply.", "empty-note");
+    const ticket = draft.ticket;
+    btn(panel, "Start recording", () => {
+      closePopup();
+      if (ticket === draft.ticket) post("recordVoice", {ticket});
+    }, "context", false, "primary");
+    btn(panel, "Cancel", closePopup);
+    return;
+  }
+  if ("recording" in data) {
+    clearTimeout(voiceTimer);
+    if (data.recording) {
+      $("voice").showModal();
+      voiceTimer = setTimeout(() => endVoice(false), 120000);
+    } else { $("voice").close(); input.focus(); }
+    return;
   }
   if (data.contextError) { error(data.contextError); return; }
   if (data.context) {
@@ -913,10 +984,8 @@ function receive(data) {
     renderAttachments(); layout(); input.focus(); return;
   }
   if (data.contextImage) {
-    if (draft.images.length >= MAX_IMAGES) return error("Attach up to four images per message.");
-    const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
-    draft.images.push({ id, name: "Screenshot", thumb: data.contextImage, data: data.contextImage });
-    renderAttachments(); layout(); input.focus(); return;
+    attach([{name:"Screenshot", type:"image/png", size:data.contextImage.length * 0.75, data:data.contextImage}]);
+    return;
   }
   if (data.dictation) {
     input.setRangeText(data.dictation, input.selectionStart, input.selectionEnd, "end");
@@ -929,9 +998,12 @@ function receive(data) {
     error();
     if (preferences.provider !== "codex" && modelProvider !== preferences.provider)
       post("models", { provider: preferences.provider });
-    if (signed) input.focus();
+    if (signed && !settingsOpen && !popup) input.focus();
   }
   if (data.focus) input.focus();
+  if (data.stopped && auth) {
+    auth = ""; deviceCode = ""; renderQueue(); openAccount(); return;
+  }
   if (typeof data.delta === "string") stream(data.delta);
   if ("reply" in data || data.stopped || (data.error && job)) {
     finishRequest(data); return;

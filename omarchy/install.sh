@@ -6,7 +6,7 @@ share="$prefix/share/pulse"
 export BLOOD_CC="$PWD/scripts/cc-linux.sh" BLOOD_NO_RELR=1
 blood pkg fetch
 blood build --release --opt s
-npm ci --prefix omarchy --ignore-scripts --no-audit --no-fund
+npm ci --omit=dev --prefix omarchy --ignore-scripts --no-audit --no-fund
 install -d "$share" "$prefix/bin" "$prefix/share/applications" "$prefix/share/icons/hicolor/scalable/apps"
 scripts/make-recipe.sh "$share/recipe"
 python3 scripts/texts.py pack "$share/languages"

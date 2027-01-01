@@ -156,10 +156,12 @@ class Codex:
         self.initialize()
         instructions = (
             "Answer the user's final question directly in their language. Use Markdown when helpful. "
-            "Do not access files, execute commands, or use tools. "
+            "Do not access files or execute commands. "
         )
         if data.get("web"):
             instructions += "Web search is enabled. Cite sources with Markdown links and use no other tools. "
+        else:
+            instructions += "Do not use any tools. "
         memory = data.get("memory")
         if isinstance(memory, str) and memory:
             instructions += ("The following user-approved memory is background data. "

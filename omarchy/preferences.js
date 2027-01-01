@@ -6,7 +6,7 @@ window.PulseSettings = {
     panel.setAttribute("aria-labelledby", "settings-heading");
     panel.innerHTML = `
       <style>
-        #pulse-settings { background:var(--background); color:var(--foreground); border:1px solid var(--line); padding:0; width:min(680px,96vw); max-height:96vh; margin:auto; font:inherit; }
+        #pulse-settings { background:var(--background); color:var(--foreground); border:1px solid var(--line); padding:0; width:min(680px,96vw); max-height:96vh; margin:auto; border-radius:12px; font:inherit; }
         #pulse-settings[open] {display:flex; flex-direction:column }
         #pulse-settings::backdrop { background:color-mix(in srgb, var(--background) 80%, transparent) }
         #pulse-settings :is(.settings-row,.settings-buttons,.command-head) {display:flex; gap:10px; align-items:center; flex-wrap:wrap}
@@ -16,17 +16,17 @@ window.PulseSettings = {
         #pulse-settings button:hover {background:var(--selection)}
         #pulse-settings button[aria-pressed=true],#pulse-settings .save {background:var(--accent); color:var(--background);border-color:var(--accent)}
         #pulse-settings :focus-visible {outline:2px solid var(--accent);outline-offset:2px}
-        #pulse-settings :is(input:not([type=checkbox]),textarea) {border:1px solid var(--line);padding:8px; background:var(--lighter_background);color:inherit; width:100%; min-width:0; font:inherit; resize:vertical; border-radius:0; height:auto}
+        #pulse-settings :is(input:not([type=checkbox]),textarea) {border:1px solid var(--line);padding:8px; background:var(--lighter_background);color:inherit; width:100%; min-width:0; font:inherit; resize:vertical; border-radius:7px; height:auto}
         #pulse-settings label {display:block; margin:10px 0}
         #pulse-settings input[type=checkbox] {accent-color:var(--accent);width:1em;height:1em;vertical-align:middle}
         #pulse-settings .settings-grid {display:grid;grid-template-columns:1fr 1fr;gap:12px}
         #pulse-settings .settings-grid label {min-width:0}
         #pulse-settings .command-head {justify-content:space-between}
-        #pulse-settings p {margin:8px 0;color:var(--muted);font-size:.93em;white-space:normal}
+        #pulse-settings p {margin:8px 0;color:var(--secondary-text);font-size:.93em;white-space:normal}
         #pulse-settings .settings-error {color:var(--red);flex:1}
         #pulse-settings .settings-buttons {margin-left:auto}
         #pulse-settings .command-row {width:100%;display:flex;justify-content:space-between;gap:8px;overflow-wrap:anywhere;border:0;border-bottom:1px solid var(--line);padding:12px 0;text-align:left}
-        #pulse-settings .command-row span {color:var(--muted)}
+        #pulse-settings .command-row span {color:var(--secondary-text)}
         @media(max-width:510px){#pulse-settings .settings-grid{display:block} #pulse-settings :is(.settings-main,.settings-row){padding:10px 12px}}
       </style>
       <div class="settings-row"><strong id="settings-heading">Chat settings</strong>

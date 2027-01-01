@@ -13,6 +13,7 @@ import shutil
 import signal
 import stat
 import subprocess
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -330,6 +331,8 @@ def _git_context(path):
         "--no-pager",
         "--no-optional-locks",
         "-c",
+        "protocol.allow=never",
+        "-c",
         "core.fsmonitor=false",
         "-c",
         "core.hooksPath=/dev/null",
@@ -441,7 +444,10 @@ class Context:
         self.busy = False
         self.dialog = None
         self.recording = False
+        self.recorder = None
         self.closed = threading.Event()
+        self.ticket = None
+        self.paste_lock = threading.Lock()
 
     def capabilities(self):
         available = {
@@ -451,7 +457,9 @@ class Context:
             "hyprland": ("hyprctl",),
             "omarchy": ("omarchy",),
             "logs": ("journalctl",),
-            "dictation": ("hex",),
+            "dictation": ("hex",)
+            if shutil.which("hex")
+            else ("superwhisper", "pw-record", "timeout"),
         }
         return [
             kind
@@ -482,6 +490,9 @@ class Context:
         if restore:
             self.host.window.present()
             self.host.web.grab_focus()
+        if self.ticket is not None:
+            result["ticket"] = self.ticket
+            self.ticket = None
         self.host.emit_ui(**result)
         return False
 
@@ -507,7 +518,7 @@ class Context:
 
         threading.Thread(target=work, daemon=True).start()
 
-    def request(self, kind):
+    def request(self, kind, ticket=None, *, record=False):
         if self.closed.is_set():
             return
         if self.busy:
@@ -516,6 +527,13 @@ class Context:
         if kind not in self.capabilities():
             self.host.emit_ui(contextError="This context source is unavailable.")
             return
+        if kind == "dictation" and not record:
+            self.host.emit_ui(
+                voicePrompt="Hex" if shutil.which("hex") else "Superwhisper",
+                ticket=ticket,
+            )
+            return
+        self.ticket = ticket
         self.busy = True
         if kind in ("selection", "clipboard"):
             self._clipboard(kind)
@@ -525,17 +543,21 @@ class Context:
             self.host.window.set_visible(False)
             self._run(lambda: _screenshot(self.closed), restore=True)
         elif kind == "dictation":
-            self._run(self._start_dictation)
+            if not shutil.which("hex") and shutil.which("superwhisper"):
+                self._start_voice()
+            else:
+                self._run(self._start_dictation)
         else:
             self._run(lambda: self._read_source(kind))
 
-    def path(self, path):
+    def path(self, path, ticket=None):
         """Attach an explicitly supplied local launcher path for review."""
         if self.closed.is_set():
             return
         if self.busy:
             self.host.emit_ui(contextError="Finish the current context request first.")
             return
+        self.ticket = ticket
         self.busy = True
 
         def read():
@@ -608,7 +630,7 @@ class Context:
             return {"context": {"name": "Terminal", "text": _text(value)}}
         if kind == "window":
             info = _window_info(self.target) if self.target else {}
-            if not info:
+            if not info or (info.get("pid"), info.get("class")) != self.target_identity:
                 raise ContextError("The previous window is no longer available.")
             value = {key: info.get(key) for key in ("class", "title", "workspace")}
             return {
@@ -657,6 +679,101 @@ class Context:
             )
             return {"context": {"name": "User journal", "text": _text(value)}}
         raise ContextError("This context source is unavailable.")
+
+    def _start_voice(self):
+        # A private recording and transcribe without --insert never target the
+        # current keyboard focus or read the user's previous dictation.
+        folder = tempfile.TemporaryDirectory(
+            prefix="pulse-voice-", dir=os.getenv("XDG_RUNTIME_DIR")
+        )
+        try:
+            proc = subprocess.Popen(
+                [
+                    "setpriv",
+                    "--pdeathsig",
+                    "SIGINT",
+                    "timeout",
+                    "--signal=INT",
+                    "--kill-after=2",
+                    "120",
+                    "pw-record",
+                    "--rate=16000",
+                    "--channels=1",
+                    str(Path(folder.name) / "voice.wav"),
+                ],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+        except OSError:
+            folder.cleanup()
+            self._finish({"contextError": "Microphone recording could not start."})
+            return
+        self.recorder = (proc, folder)
+        self.host.emit_ui(recording=True)
+
+    def end_voice(self, keep):
+        if self.recorder is None:
+            return
+        proc, folder = self.recorder
+        self.recorder = None
+        if proc.poll() is None:
+            try:
+                os.killpg(proc.pid, signal.SIGINT)
+                proc.wait(timeout=1)
+            except ProcessLookupError:
+                proc.wait()
+            except subprocess.TimeoutExpired:
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                proc.wait()
+        if not keep:
+            folder.cleanup()
+            if not self.closed.is_set():
+                self._finish({"recording": False})
+            return
+        self.host.emit_ui(recording=False)
+
+        def transcribe():
+            try:
+                wav = Path(folder.name) / "voice.wav"
+                if not wav.is_file() or wav.stat().st_size < 128:
+                    raise ContextError(
+                        "No recording was captured. Check the microphone and retry."
+                    )
+                try:
+                    raw = _bounded_command(
+                        ["superwhisper", "transcribe", str(wav)],
+                        timeout=120,
+                        cancel=self.closed,
+                    )
+                except ContextError as exc:
+                    raise ContextError(
+                        "Superwhisper could not transcribe the recording. Check your speech settings."
+                    ) from exc
+                try:
+                    result = json.loads(raw)
+                except ValueError:
+                    result = _text(raw)
+                if isinstance(result, dict):
+                    result = next(
+                        (
+                            result[k]
+                            for k in ("text", "transcript", "transcription", "result")
+                            if isinstance(result.get(k), str)
+                        ),
+                        None,
+                    )
+                if not isinstance(result, str) or not result.strip():
+                    raise ContextError("No speech was detected.")
+                return {"dictation": _text(result).strip()}
+            finally:
+                folder.cleanup()
+
+        self._run(transcribe)
 
     def _start_dictation(self):
         # Hex supports returning a transcript without pasting into another app.
@@ -719,6 +836,10 @@ class Context:
     def close(self):
         """Stop a recording owned by this instance when the host shuts down."""
         self.closed.set()
+        self.end_voice(False)
+        # Drain an effect already in progress before returning to GTK.
+        with self.paste_lock:
+            pass
         if self.recording:
             self.recording = False
             try:
@@ -727,6 +848,12 @@ class Context:
                 )
             except ContextError:
                 pass
+
+    def _paste_effect(self, effect, *args, **kwargs):
+        with self.paste_lock:
+            if self.closed.is_set():
+                raise ContextError("Paste cancelled.")
+            effect(*args, **kwargs)
 
     def paste(self, text):
         if self.busy:
@@ -758,7 +885,8 @@ class Context:
                     raise ContextError(
                         "Choose a text editor for multiline or tabbed text."
                     )
-                _bounded_command(
+                self._paste_effect(
+                    _bounded_command,
                     ["hyprctl", "dispatch", "focuswindow", "address:" + target],
                     limit=1024,
                 )
@@ -771,7 +899,8 @@ class Context:
                     raise ContextError("The previous window could not be focused.")
                 if shutil.which("wl-copy"):
                     # Use the application's paste handler to preserve formatting.
-                    subprocess.run(
+                    self._paste_effect(
+                        subprocess.run,
                         ["wl-copy", "--type", "text/plain;charset=utf-8"],
                         input=text.encode(),
                         check=True,
@@ -802,7 +931,8 @@ class Context:
                         if terminal
                         else ["wtype", "-M", "ctrl", "-k", "v", "-m", "ctrl"]
                     )
-                    subprocess.run(
+                    self._paste_effect(
+                        subprocess.run,
                         keys,
                         check=True,
                         stdout=subprocess.DEVNULL,
@@ -812,7 +942,8 @@ class Context:
                 else:
                     if any(char in text for char in "\r\n\t"):
                         raise ContextError("Install wl-copy to paste multiline text.")
-                    subprocess.run(
+                    self._paste_effect(
+                        subprocess.run,
                         ["wtype", "-"],
                         input=text.encode(),
                         check=True,

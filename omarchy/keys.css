@@ -1,4 +1,7 @@
 header {
+  display: flex;
+  align-items: center;
+  color: var(--secondary-text);
   padding: 10px 14px;
   gap: 6px;
 }
@@ -22,7 +25,7 @@ header:focus-within {
 #filters {
   display: flex;
   gap: 6px;
-  padding: 10px 14px;
+  padding: 0 14px 10px;
   flex-wrap: wrap;
 }
 #filters button {
@@ -33,9 +36,16 @@ header:focus-within {
 main {
   padding: 0 12px 8px;
   display: block;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--panel);
+  border-radius: 11px;
+  margin: 0 7px;
   scroll-padding-block: 4px;
 }
 .binding {
+  border-radius: 8px;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -68,6 +78,7 @@ main {
 }
 kbd {
   font: inherit;
+  border-radius: 5px;
   font-size: 0.93rem;
   line-height: 1.45;
   background: var(--lighter_background);

@@ -259,7 +259,7 @@ def settings():
         (
             (f"{r['page'].title()}   {r['section']}   {r['label']}", r["id"])
             for r in catalog
-            if r.get("available")
+            if r.get("available") and r.get("type") != "action"
         ),
     )
     if selected in ("appearance.theme", "appearance.background"):
