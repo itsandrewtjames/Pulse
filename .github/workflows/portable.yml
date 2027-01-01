@@ -33,7 +33,7 @@ jobs:
         run: |
           sudo apt-get update
           # Blood wants Clang 18, and native/linux 19.
-          sudo apt-get install -y --no-install-recommends clang-18 clang-19 llvm-18 pkg-config wayland-protocols libwayland-bin \
+          sudo apt-get install -y --no-install-recommends clang-18 clang-19 llvm-18 pkg-config libvterm-dev wayland-protocols libwayland-bin \
             libdbus-1-dev libfontconfig-dev libfreetype-dev libharfbuzz-dev libwayland-dev libxcb-icccm4-dev libxcb-randr0-dev libxcb-xfixes0-dev \
             libxcb-xinput-dev libxcb-xkb-dev libxcb-xtest0-dev libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libxext-dev libegl-dev libgles-dev \
             libegl1 libgles2 libgl1-mesa-dri libfontconfig1 libgdk-pixbuf-2.0-0 librsvg2-2 fonts-noto-color-emoji xvfb rpm
@@ -43,8 +43,7 @@ jobs:
       - run: blood pkg fetch
       - run: blood check
       - run: blood lint
-      # Some tests compare file names the way the disk of a Mac does.
-      - run: blood test --skip-tag mac
+      - run: blood test
       - run: cd extensions && blood check && blood test
       - run: ./scripts/make-linux.sh
       - run: ./tests/native/locked.sh
