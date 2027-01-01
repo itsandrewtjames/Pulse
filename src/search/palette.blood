@@ -243,6 +243,7 @@ pub struct State {
     pub row_lines: Vec<RowLine> = []
     /// The last of those that failed, and what was said about it.
     pub row_failed: Option<RowLine> = .None
+    pub quick_chat: bool = false
     pub path_commands: str = ""
     pub system: Vec<SystemEntry> = []
     pub clipboard: Vec<Clip> = []
@@ -410,6 +411,7 @@ pub enum Msg {
     OpenActions
     /// List what can take what is selected.
     UseIn
+    AskPulse
     /// The right button went down at a point of the window.
     RightClick { x: f32, y: f32 }
     CloseMenu
@@ -504,6 +506,7 @@ fn load_all(mut s: State) needs { Native, std.sys.Fs, std.sys.Env } {
     s.home = home_dir()
     s.own_dir = config_dir()
     if s.os is .Linux { s.path_commands = text_from(1048576u64) { mut out => Native.path_commands(mut out) } }
+    s.quick_chat = s.os is .Linux
     s.apps = scan_apps(s)
     s.folders = scan_folders(s.os, s.home)
     s.system = builtin_system(s.os, if s.os is .Linux { this_desk() } else { Desk {} })
@@ -984,6 +987,10 @@ pub fn open_actions(mut s: State, from: Option<(f32, f32)>) {
     let clip = item.kind is .Clipboard
     let first = first_actions(s, item, main)
     if first.len() == 0u64 { return }
+    if s.quick_chat && !is_asking(s) {
+        let act = pulse_draft(s)
+        if !(act is .None) { first.push(MenuItem { label: "Ask Pulse", act: .Run(act), hint: "Ctrl I" }) }
+    }
     if item.kind is .File {
         let path = item.payload.clone()
         if !(main is .Open(_)) { first.push(MenuItem { label: "Open", act: .Run(.Open(path.clone())) }) }
@@ -1099,6 +1106,7 @@ pub fn open_actions(mut s: State, from: Option<(f32, f32)>) {
 pub fn primary_label(s: State, item: ResultItem) -> str {
     if is_asking(s) { return answer_label(s, item.action) }
     if s.mode is .Use { return use_label(s, item) }
+    if item.action is .Compose { .. } { return "Review in Chat" }
     match item.kind {
         .App | .Setting => "Open"
         .File => if s.mode is .Screenshots { paste_label(s) } else { "Open" }
@@ -1593,6 +1601,7 @@ pub fn update(mut s: State, move msg: Msg) {
             }
         }
         .OpenActions => if menu { close_menu(mut s) } else { open_actions(mut s, .None) },
+        .AskPulse => if s.quick_chat && !is_asking(s) && leave_menu(mut s) { s.action = pulse_draft(s) },
         .UseIn => if leave_menu(mut s) { use_in(mut s) },
         .RightClick { x, y } => {
             if menu {
@@ -1822,4 +1831,20 @@ pub fn reset_after_hide(mut s: State) {
     s.toggle = false
     close_menu(mut s)
     restart(mut s)
+}
+
+priv fn pulse_draft(s: State) -> Action {
+    if is_showing(s) { return .Compose { route: 1u64, text: all_printed(s) } }
+    if s.results.get_cloned(s.sel) is .Some(item) {
+        if item.kind is .Clipboard {
+            return match copying(action_of(s, item)) {
+                .Copy(text) | .CopyStyled { text, .. } => .Compose { route: 2u64, text: text.clone() }
+                .CopyPicture(id) => .Compose { route: 5u64, text: "$id" }
+                .CopyFile(path) => .Compose { route: 3u64, text: path.clone() }
+                _ => .None
+            }
+        }
+        if item.kind is .File { return .Compose { route: 3u64, text: item.payload.clone() } }
+    }
+    .Compose { route: 0u64, text: s.query.clone() }
 }

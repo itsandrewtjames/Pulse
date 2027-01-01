@@ -200,6 +200,8 @@ uint64_t bloodcast_spawn_told(const char *program, char *const argv[], NSData *a
 // Runs `command` in a new window of the terminal, where it can ask for things, and leaves the user a shell there.
 // Terminals open files, so it gets one with the command. That can hold a password, so the file removes itself as it starts, or
 // else is gone half a minute later. Returns its run number, or 0 when that failed.
+uint64_t bloodcast_chat_draft(uint64_t route, const uint8_t *text, size_t len) { return 0; }
+
 uint64_t bloodcast_run_in_terminal(const uint8_t *command, size_t len) {
     NSString *text = bloodcast_text_of(command, len);
     if (!text.length || memchr(command, 0, len)) return 0;

@@ -13,7 +13,7 @@ pub struct Desk {
 /// Every tool that a command below starts with.
 pub const TOOLS: Vec<str> = [
     "bluetoothctl", "cinnamon-session-quit", "dbus-send", "gio", "gnome-session-quit", "gsettings", "gtklock", "hyprctl", "hyprlock", "i3-msg", "i3lock", "kscreen-doctor", "ktrash5", "ktrash6", "labwc"
-    "loginctl", "lxqt-leave", "mate-session-save", "niri", "nmcli", "omarchy-control", "omarchy-menu", "plasma-apply-colorscheme", "slock", "swaylock", "swaymsg", "systemctl", "udisksctl", "waylock", "xdg-open", "xfce4-session-logout"
+    "loginctl", "lxqt-leave", "mate-session-save", "niri", "nmcli", "omarchy-control", "omarchy-menu", "pulse-tools", "plasma-apply-colorscheme", "slock", "swaylock", "swaymsg", "systemctl", "udisksctl", "waylock", "xdg-open", "xfce4-session-logout"
     "xflock4", "xsecurelock", "xset"
 ]
 
@@ -93,8 +93,12 @@ pub fn linux_system(d: Desk) -> Vec<SystemEntry> {
     offer(mut out, d, SystemEntry { name: "Sleep", symbol: "moon" }, [("systemctl", "systemctl suspend"), ("loginctl", "loginctl suspend")])
     offer(mut out, d, SystemEntry { name: "Sleep Displays", symbol: "monitor" }, dim)
     let dark = SystemEntry { name: "Toggle Dark Mode", symbol: "contrast" }
+    if d.tools.contains("pulse-tools") {
+        for tool in [("Developer Tools", "dev", "Git GitHub Docker processes ports"), ("Workspaces", "workspaces", "Hyprland switch workspace windows"), ("Pulse Extensions", "extensions", "Workflows scripts"), ("Omarchy Settings", "settings", "Configure desktop")] {
+            out.push(SystemEntry { name: tool.0.clone(), words: tool.2.clone(), symbol: "sliders", command: "pulse-tools ${tool.1}" })
+        }
+    }
     if d.tools.contains("omarchy-menu") {
-        // Hand off to the desktop's own pickers and confirmation dialogs.
         for route in [
             ("Themes", "appearance.theme", "Colors style theme picker", "contrast")
             ("Backgrounds", "appearance.background", "Wallpaper image", "monitor")
@@ -121,7 +125,10 @@ pub fn linux_system(d: Desk) -> Vec<SystemEntry> {
             ("Power Menu", "system", "Session logout reboot sleep", "moon")
             ("Learn", "learn", "Help guides manuals", "book")
         ] {
-            out.push(SystemEntry { name: "Omarchy ${route.0}", symbol: route.3.clone(), words: route.2.clone(), command: "omarchy-menu summon ${route.1}" })
+            out.push(SystemEntry { name: "Omarchy ${route.0}", symbol: route.3.clone(), words: route.2.clone(), command: if !d.tools.contains("pulse-tools") { "omarchy-menu summon ${route.1}" } else { match route.1 {
+                "appearance.theme" | "appearance.background" | "install" | "remove" => "pulse-tools ${route.1}"
+                _ => "omarchy-menu summon ${route.1}"
+            } } })
         }
     } else if d.is("kde") { offer_switch(mut out, d, dark, "plasma-apply-colorscheme", IS_DARK_KDE, DARK_KDE) } else if !(d.is("xfce") || d.is("mate") || d.is("x-cinnamon") || d.is("lxqt")) { offer_switch(mut out, d, dark, "gsettings", IS_DARK_GNOME, DARK_GNOME) }
     if d.tools.contains("omarchy-control") {

@@ -462,6 +462,7 @@ fn execute_action(mut s: State, mut sh: ui.Window, move act: Action) needs { ui.
                 begin_line(mut s, cmd.command, run)
             } else { finish(mut s, run > 0u64, "Could not run the command") }
         }
+        .Compose { route, text } => finish(mut s, Native.compose(route, text) > 0u64, "Could not open Quick Chat"),
         .RunInTerminal(line) => {
             let run = Native.run_in_terminal(line)
             if run > 0u64 { started(mut s, run, "The terminal", .Opening) }

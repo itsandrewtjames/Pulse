@@ -207,6 +207,7 @@ extern service Native {
     fn run_read(run: u64, from: u64, mut out: [u8]) -> u64 = "bloodcast_run_read"
     fn run_drop(run: u64) = "bloodcast_run_drop"
     fn run_stop(run: u64, force: u64) -> u64 = "bloodcast_run_stop"
+    fn compose(route: u64, text: [u8]) -> u64 = "bloodcast_chat_draft"
     fn run_in_terminal(command: [u8]) -> u64 = "bloodcast_run_in_terminal"
     fn run_failure() -> u64 = "bloodcast_run_failure"
     fn clipboard_stamp() -> i64 = "bloodcast_clipboard_stamp"

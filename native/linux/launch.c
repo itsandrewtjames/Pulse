@@ -1,5 +1,6 @@
 // Starting apps and commands, and telling of those that went wrong.
 #include "desktop.h"
+#include "clipboard.h"
 #include "window.h"
 #include "terminal.h"
 #include "wayland-protocols.h"
@@ -848,6 +849,30 @@ uint64_t bloodcast_run(uint64_t own_rights, uint64_t keep, const uint8_t *comman
 
 // Runs `command` in a new window of the terminal, where it can ask for things, and leaves the user a shell there.
 // Returns its run number, or 0 when there is no terminal.
+// The draft may contain shell syntax, credentials or newlines. Only the fixed route
+// is passed on the command line. A private, anonymous file carries the payload.
+uint64_t bloodcast_chat_draft(uint64_t route, const uint8_t *text, size_t len) {
+    const char *routes[] = { "ask", "terminal", "clipboard", "path", "prompt", "image" };
+    if (route >= sizeof routes / sizeof *routes) return 0;
+    char *chat = bloodcast_own_file("chat.py");
+    if (!chat) return 0;
+    if (route == 5) {
+        char *number = bloodcast_text_of(text, len);
+        text = bloodcast_picture(strtoull(number, NULL, 10), &len);
+        free(number);
+        if (!text || len > 16 * 1024 * 1024) { free(chat); return 0; }
+    }
+    int in = bloodcast_input(text, len);
+    uint64_t run = 0;
+    if (in >= 0) {
+        run = spawn((char *[]){ "/usr/bin/python", "-I", chat, "compose", (char *)routes[route], NULL },
+                    NULL, "pulse-chat", false, 0, in);
+        close(in);
+    }
+    free(chat);
+    return run;
+}
+
 uint64_t bloodcast_run_in_terminal(const uint8_t *command, size_t len) {
     if (!len || memchr(command, 0, len)) return 0;
     Words words = {};

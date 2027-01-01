@@ -634,6 +634,7 @@ priv fn draw_empty(s: State, mut v: ui.View<Msg>, k: Inks, view_st: ui.StyleId) 
 priv fn window_keys(s: State, mut v: ui.View<Msg>) {
     v.key(ui.KeyIn.Escape, ui.Mods {}, .Hide)
     v.key(ui.KeyIn.Enter, ui.Mods {}, .ActivateSelected)
+    if s.os is .Linux { v.key(ui.KeyIn.Char { ch: 105u32 }, ui.Mods { cmd: true }, .AskPulse) }
     v.key(ui.KeyIn.Enter, ui.Mods { cmd: true }, .SecondAction)
     v.key(ui.KeyIn.Tab, ui.Mods {}, .CycleMode(false))
     v.key(ui.KeyIn.Tab, ui.Mods { shift: true }, .CycleMode(true))
@@ -655,6 +656,7 @@ priv fn field_keys(s: State, mut v: ui.View<Msg>) {
     for k in order_moves(s) { v.on_key(k.0, k.1, k.2.clone()) }
     for k in far_keys() { v.on_key(k.0, k.1, k.2.clone()) }
     v.on_key(ui.KeyIn.Enter, ui.Mods {}, .ActivateSelected)
+    if s.os is .Linux { v.on_key(ui.KeyIn.Char { ch: 105u32 }, ui.Mods { cmd: true }, .AskPulse) }
     v.on_key(ui.KeyIn.Enter, ui.Mods { cmd: true }, .SecondAction)
     v.on_key(ui.KeyIn.Escape, ui.Mods {}, .Hide)
     v.on_key(ui.KeyIn.Tab, ui.Mods {}, .CycleMode(false))

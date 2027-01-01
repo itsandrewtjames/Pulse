@@ -32,6 +32,7 @@ priv fn titles(s: State) -> str {
 priv fn action_tag(a: Action) -> str {
     match a {
         .None => "none"
+        .Compose { .. } => "compose"
         .Enter(_) => "enter"
         .Errand(_) => "errand"
         .Market { .. } => "market"
@@ -2199,4 +2200,15 @@ test "pressed ink on setup choices, examples and buttons clears outside" {
     check_press(mut s, root.child("step").child("rows").child("looks").child("parts").child("row").child("part_1").child("press"))
     s.setup.step = 2
     check_press(mut s, root.child("step").child("tries").child("try_0"))
+}
+
+test "Pulse drafts preserve literal input and never run it" {
+    let s = State { os: .Linux, quick_chat: true }
+    update(mut s, .SetQuery("what is 'this' | cat"))
+    update(mut s, .AskPulse)
+    assert s.action == Action.Compose { route: 0u64, text: "what is 'this' | cat" }
+    update(mut s, .SetQuery("fix spelling"))
+    assert s.results.any(|r| r.title == "Fix Spelling" && r.action is .Compose { .. })
+    let tools = linux_system(Desk { tools: ["omarchy-menu", "pulse-tools"] })
+    assert tools.any(|e| e.command == "pulse-tools appearance.theme")
 }

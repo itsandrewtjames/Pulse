@@ -289,6 +289,8 @@ uint64_t bloodcast_reader(void) {
     if (!w[0] || !w[1] || getenv("BLOODCAST_VERIFY_DIR")) return 0;
     if (bloodcast_started_as("chat") || bloodcast_started_as("keys")) {
         char *chat = bloodcast_own_file("chat.py");
+        if (chat && w[2] && !strcmp(w[1], "chat") && !strcmp(w[2], "--command") && w[3])
+            execl("/usr/bin/python", "python", "-I", chat, "command", w[3], (char *)NULL);
         if (chat) execl("/usr/bin/python", "python", "-I", chat, w[1], (char *)NULL);
         perror("Pulse overlay");
         exit(1);

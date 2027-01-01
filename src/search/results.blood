@@ -85,6 +85,7 @@ pub enum Action {
     /// Lead through another permission of macOS, see `Native.allow`.
     Allow(u64)
     RunShell(Shell)
+    Compose { route: u64, text: str }
     /// Run a command line in a window of the terminal.
     RunInTerminal(str)
     /// Go back to what the command that was started with this number prints.
@@ -481,7 +482,7 @@ priv fn add_system(mut out: Vec<ResultItem>, s: State, f: Search, every: bool) {
         let .Some(score) = rank(f, own_score(f, s, en.name, en.words), bias, key) else { continue }
         add(mut out, ResultItem {
             kind: .System, title: en.name.clone(), payload: en.symbol.clone(), confirm: en.confirm, note: if s.awake != 0 && en.deed == .Some(.LetSleep) { awake_line(s) } else if en.deed == .Some(.Stopwatch) { watch_note(s) } else { "" }
-            action: if en.deed is .Some(d) { .Carry(d) } else if en.command == LOCK_COMMAND { .LockScreen } else { .RunShell(Shell { name: en.name.clone(), command: en.command.clone(), users: false }) }
+            action: if en.deed is .Some(d) { .Carry(d) } else if en.command.starts_with("pulse-tools ") { .RunShell(Shell { name: en.name.clone(), command: en.command.clone(), printed: .Shown, users: true }) } else if en.command == LOCK_COMMAND { .LockScreen } else { .RunShell(Shell { name: en.name.clone(), command: en.command.clone(), users: false }) }
             score, key, section: "System actions"
         })
     }
@@ -552,6 +553,7 @@ pub fn is_dictionary(item: ResultItem) -> bool { item.kind is .Fallback && item.
 /// unless one of them is that.
 fn add_fallbacks(mut out: Vec<ResultItem>, s: State, q: str) {
     let section = "Look elsewhere"
+    if s.quick_chat { add(mut out, ResultItem { kind: .Fallback, title: "Ask Pulse", payload: "message-circle", action: .Compose { route: 0u64, text: q.clone() }, section: section.clone() }) }
     let encoded = url_encode(q)
     let engine = engine_of(s.prefs)
     // Only macOS has a dictionary that opens like this.
@@ -695,6 +697,13 @@ priv fn add_folders(mut out: Vec<ResultItem>, s: State, f: Search) {
 
 /// Everything that the search covers, or with `every` also what it leaves out in the settings.
 priv fn add_all(mut out: Vec<ResultItem>, s: State, f: Search, every: bool) {
+    if s.quick_chat && f.q.len() > 0u64 {
+        for name in ["Quick Chat", "Fix Spelling", "Rewrite in My Voice", "Shorten", "Summarize", "Translate", "Explain Code", "Explain Terminal", "Generate Shell Command", "Diagnose Crash", "Explain Screenshot", "Commit Message"] {
+            let key = "ai:$name"
+            let .Some(score) = rank(f, own_score(f, s, name, "Pulse AI Chat"), -350, key) else { continue }
+            add(mut out, ResultItem { kind: .System, title: name.clone(), payload: "message-circle", section: "Pulse AI", score, key, action: .Compose { route: 4u64, text: name.clone() } })
+        }
+    }
     add_apps(mut out, s, f)
     if every || s.prefs.commands {
         add_commands(mut out, s, f)
