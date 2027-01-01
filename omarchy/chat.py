@@ -122,15 +122,33 @@ def save_chats(chats):
     return [path.stem for path in keep]
 
 
-def request(messages, deep, folder=None):
-    # Match images to turns without putting base64 into Blood's text budget.
-    turns = [{"role": m["role"], "content": m["content"]} for m in messages]
+def request(messages, deep=False, folder=None):
+    # Blood trims whole conversation pairs. Images stay in separate files.
+    if not isinstance(messages, list) or not messages or len(messages) > 81:
+        raise ValueError("Invalid conversation")
+    turns = []
     images = []
+    for index, message in enumerate(messages):
+        role = "user" if index % 2 == 0 else "assistant"
+        if message.get("role") != role or not isinstance(message.get("content"), str):
+            raise ValueError("Invalid conversation")
+        turn = {"role": role, "content": message["content"]}
+        contexts = message.get("contexts", [])
+        if contexts and role == "user":
+            if not isinstance(contexts, list) or len(contexts) > 12:
+                raise ValueError("Invalid context")
+            turn["contexts"] = [
+                {"name": str(c["name"])[:160], "text": str(c["text"])[:24000]}
+                for c in contexts if isinstance(c, dict) and "name" in c and "text" in c
+            ]
+        turns.append(turn)
+    if turns[-1]["role"] != "user":
+        raise ValueError("Conversation must end with a question")
     for turn, message in zip(reversed(turns), reversed(messages)):
         if turn["role"] != "user" or not message.get("images"):
             continue
         group = message["images"]
-        if len(group) > MAX_IMAGES:
+        if not isinstance(group, list) or len(group) > MAX_IMAGES:
             raise ValueError("Too many images")
         if len(images) + len(group) > MAX_IMAGES:
             break
@@ -138,57 +156,50 @@ def request(messages, deep, folder=None):
         turn["images"] = len(group)
     transcript = "\n".join(json.dumps(m, ensure_ascii=False) for m in turns)
     prompt = sp.run(
-        [BINARY, "--chat-context"],
-        input=transcript,
-        text=True,
-        capture_output=True,
-        check=True,
+        [BINARY, "--chat-context"], input=transcript, text=True,
+        capture_output=True, check=True, timeout=10,
     ).stdout
-    args = [
-        CODEX,
-        "exec",
-        "--ephemeral",
-        "--ignore-user-config",
-        "--ignore-rules",
-        "--skip-git-repo-check",
-        "--no-read-memories",
-        "--no-subagents",
-        "--sandbox",
-        "read-only",
-        "--disable",
-        "shell_tool",
-        "--disable",
-        "apps",
-        "--web-search",
-        "disabled",
-        "--effort",
-        "high" if deep else "low",
-        "-c",
-        "project_doc_max_bytes=0",
-        "-c",
-        'history.persistence="none"',
-        "-",
-    ]
-    if images:
-        # Blood may have trimmed older pairs from the beginning of this chat.
-        count = sum(
-            json.loads(line).get("images", 0) for line in prompt.split("\n")[1:] if line
-        )
-        flags = []
-        for image in images[len(images) - count :]:
-            path = image_path(image)
-            if "data" in image:
-                path = Path(folder) / path.name
-                path.write_bytes(image_bytes(image))
-            elif not path.is_file():
-                raise ValueError("Missing attachment")
-            flags.extend(["--image", str(path)])
-        args[2:2] = flags
-        prompt = (
-            "Images are attached in conversation order. Each images field counts the images for that message.\n"
-            + prompt
-        )
-    return args, prompt
+    prompt = prompt.replace("Do not run tools or access files.",
+                            "Use only the tools explicitly enabled for this request.")
+    count = sum(
+        json.loads(line).get("images", 0)
+        for line in prompt.split("\n")[1:] if line
+    )
+    paths = []
+    for image in images[len(images) - count:]:
+        path = image_path(image)
+        if "data" in image:
+            if not folder:
+                raise ValueError("Missing image workspace")
+            path = Path(folder) / path.name
+            path.write_bytes(image_bytes(image))
+        elif not path.is_file():
+            raise ValueError("Missing attachment")
+        paths.append(str(path))
+    if paths:
+        prompt = ("Images follow in conversation order. Each images field counts the images for that message.\n"
+                  + prompt)
+    return prompt, paths
+
+
+def provider_args():
+    return [sys.executable, str(ROOT / "providers.py")]
+
+
+def provider_request(data, folder):
+    provider = data.get("provider") or "codex"
+    if provider not in ("codex", "ollama", "lmstudio"):
+        raise ValueError("Unknown provider")
+    model = data.get("model") or ""
+    effort = data.get("effort") or ("high" if data.get("deep") else "")
+    if not isinstance(model, str) or len(model) > 200 or not isinstance(effort, str) or len(effort) > 32:
+        raise ValueError("Invalid model settings")
+    prompt, images = request(data["messages"], data.get("deep"), folder)
+    memory = data.get("memory", "")
+    return {"provider": provider, "model": model, "effort": effort,
+            "web": provider == "codex" and bool(data.get("web")),
+            "memory": memory[:24000] if isinstance(memory, str) and not data.get("temporary") else "",
+            "prompt": prompt, "images": images}
 
 
 class Overlay(Gtk.Application):
@@ -205,6 +216,7 @@ class Overlay(Gtk.Application):
         self.watches = []
         self.ready = False
         self.generation = 0
+        self.discovery = {}
 
     def do_activate(self):
         if self.window:
@@ -330,11 +342,60 @@ class Chat(Overlay):
     def stop(self):
         self.generation += 1
         if self.job and self.job.poll() is None:
-            os.killpg(self.job.pid, signal.SIGTERM)
+            try:
+                os.killpg(self.job.pid, signal.SIGTERM)
+                self.job.wait(timeout=1)
+            except ProcessLookupError:
+                pass
+            except sp.TimeoutExpired:
+                os.killpg(self.job.pid, signal.SIGKILL)
+                self.job.wait()
         self.job = None
         if self.files:
             self.files.cleanup()
             self.files = None
+
+    def models(self, provider):
+        if provider not in ("codex", "ollama", "lmstudio"):
+            raise ValueError("Unknown provider")
+        if provider in self.discovery:
+            return
+        proc = sp.Popen(
+            provider_args() + ["models"], env=environment(), cwd=DATA / "empty",
+            stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.DEVNULL, text=True,
+            start_new_session=True,
+        )
+        self.discovery[provider] = proc
+
+        def load():
+            try:
+                stdout, _ = proc.communicate(json.dumps({"provider": provider}), timeout=35)
+                if proc.returncode:
+                    raise ValueError("Discovery failed")
+                data = json.loads(stdout.splitlines()[-1])
+            except (OSError, ValueError, IndexError, sp.SubprocessError):
+                if proc.poll() is None:
+                    try:
+                        os.killpg(proc.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    proc.wait()
+                data = {"models": [], "provider": provider,
+                        "providerError": "Couldn’t load models. Check the provider and retry."}
+            GLib.idle_add(self.models_loaded, provider, proc, data)
+
+        threading.Thread(target=load, daemon=True).start()
+
+    def models_loaded(self, provider, proc, data):
+        if self.discovery.get(provider) is proc:
+            del self.discovery[provider]
+            self.emit_ui(**data)
+        return False
+
+    def progress(self, token, data):
+        if token == self.generation:
+            self.emit_ui(**data)
+        return False
 
     def start(self, action, data):
         if self.job:
@@ -342,33 +403,27 @@ class Chat(Overlay):
         files = tempfile.TemporaryDirectory(
             prefix="pulse-", dir=os.getenv("XDG_RUNTIME_DIR")
         )
+        payload = None
+        self.authenticating = action != "ask"
         if action == "ask":
             try:
-                args, prompt = request(data["messages"], data.get("deep"), files.name)
-            except (OSError, ValueError):
+                payload = json.dumps(provider_request(data, files.name), ensure_ascii=False)
+            except (OSError, ValueError, KeyError, TypeError, sp.SubprocessError):
                 files.cleanup()
-                self.emit_ui(
-                    error="Couldn’t load an image. Edit the message and attach it again."
-                )
+                self.emit_ui(error="Couldn’t prepare this chat. Check the message and attachments, then retry.")
                 return
+            args = provider_args() + ["ask"]
         else:
             args = [CODEX, "logout" if action == "logout" else "login"]
             if action == "device":
                 args.append("--device-auth")
-            prompt = None
-        self.authenticating = action != "ask"
         if action == "login":
             self.window.set_visible(False)
         try:
             self.job = proc = sp.Popen(
-                args,
-                env=environment(),
-                cwd=DATA / "empty",
-                start_new_session=True,
-                stdin=sp.PIPE,
-                stdout=sp.PIPE,
-                text=True,
-                stderr=sp.DEVNULL if prompt else sp.STDOUT,
+                args, env=environment(), cwd=DATA / "empty", start_new_session=True,
+                stdin=sp.PIPE, stdout=sp.PIPE, text=True,
+                stderr=sp.DEVNULL if payload is not None else sp.STDOUT,
             )
         except OSError:
             files.cleanup()
@@ -378,14 +433,22 @@ class Chat(Overlay):
 
         def work():
             try:
-                if prompt:
-                    reply = proc.communicate(prompt, timeout=300)[0].strip()
-                    if not proc.returncode and reply:
-                        GLib.idle_add(self.finish, token, {"reply": reply})
+                if payload is not None:
+                    proc.stdin.write(payload)
+                    proc.stdin.close()
+                    terminal = False
+                    for line in proc.stdout:
+                        result = json.loads(line)
+                        if "reply" in result or "error" in result:
+                            terminal = True
+                            GLib.idle_add(self.finish, token, result)
+                            break
+                        if isinstance(result.get("delta"), str):
+                            GLib.idle_add(self.progress, token, {"delta": result["delta"]})
+                    proc.wait(timeout=5)
+                    if terminal:
                         return
-                    message = (
-                        "No reply. Check your connection or sign in again, then retry."
-                    )
+                    message = "No reply. Check your connection or sign in again, then retry."
                 else:
                     for line in proc.stdout:
                         clean = re.sub(r"\x1b\[[0-9;]*m", "", line)
@@ -396,10 +459,13 @@ class Chat(Overlay):
                         GLib.idle_add(self.finish, token, {"signed": self.status()})
                         return
                     message = "Sign-in changed or expired. Try again with ChatGPT or a device code."
-            except (OSError, sp.SubprocessError):
-                proc.kill()
-                proc.wait()
-                message = "Request timed out. Try again."
+            except (OSError, ValueError, sp.SubprocessError):
+                if proc.poll() is None:
+                    try:
+                        os.killpg(proc.pid, signal.SIGTERM)
+                    except ProcessLookupError:
+                        pass
+                message = "Request failed. Check the provider and retry."
             GLib.idle_add(self.finish, token, {"error": message})
 
         threading.Thread(target=work, daemon=True).start()
@@ -436,6 +502,9 @@ class Chat(Overlay):
                     chats=json.loads(path.read_text()) if path.exists() else [],
                     signed=self.status(),
                 )
+                self.models("codex")
+            elif action == "models":
+                self.models(data.get("provider", "codex"))
             elif action == "save":
                 self.emit_ui(saved=save_chats(data["chats"]))
             elif action in ("login", "device", "logout", "ask"):
@@ -472,6 +541,13 @@ class Chat(Overlay):
 
     def do_shutdown(self):
         self.stop()
+        for proc in self.discovery.values():
+            if proc.poll() is None:
+                try:
+                    os.killpg(proc.pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+        self.discovery.clear()
         Gtk.Application.do_shutdown(self)
 
 
