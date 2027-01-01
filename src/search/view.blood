@@ -91,7 +91,7 @@ fn more_shown(s: State) -> f32 {
     let y = more_place(s).y
     let top = top_fade(s)
     let from_top = if top <= 0.0 { 1.0 } else { (y - HEADER_H) / top }
-    let gone = if strip_h(s) == FOOTER_H { FOOTER_H / 2.0 } else { 0.0 }
+    let gone = if strip_h(s) == FOOTER_H { footer_clearance(s) } else { 0.0 }
     let from_bottom = (WIN_H - y - MORE_D - gone) / (rim_fade(s) - gone)
     std.f32.max(0.0, std.f32.min(1.0, std.f32.min(from_top, from_bottom)))
 }
@@ -117,6 +117,7 @@ fn fit_title(mut v: ui.View<Msg>, s: State, item: ResultItem, font: ui.Font, roo
 /// What stands before the button on the selected row, or at the end of another one. A folder or an app can have a
 /// long name, and the title needs its room.
 fn row_word(mut v: ui.View<Msg>, s: State, item: ResultItem, on: bool, font: ui.Font) -> str {
+    if plain_search(s) { return if shows_note(item) { fit(mut v, said_note(s, item), font, WORD_ROOM) } else { "" } }
     // The shortcut stands there, and the footer tells what Return does.
     if item.kind is .Market { return market_note(mut v, s, item, on, font) }
     if item.kind is .MenuItem | .Meaning { return "" }
@@ -226,8 +227,8 @@ priv fn spoken_selection(s: State) -> str {
     "${said_empty_title(s)}. ${said_empty_subtitle(s)}"
 }
 
-/// Whether the footer tells the keys. In the search the selected row says it all.
-pub fn shows_hints(s: State) -> bool { is_inside(s) || is_typing_line(s) || is_walking(s) }
+/// Keep the selected action in the Linux footer, including at the root.
+pub fn shows_hints(s: State) -> bool { s.os is .Linux || is_inside(s) || is_typing_line(s) || is_walking(s) }
 
 /// The keys that do something now, and what, for the footer.
 pub fn key_hints(s: State) -> Vec<(str, str)> {
@@ -340,14 +341,13 @@ fn palette_grip(s: State, w: ui.Scene<Msg>, x: f32, y: f32) -> bool {
     if (s.menu.open && !s.menu.drops) || x < 0.0 || x >= WIN_W || y < 0.0 || y >= WIN_H { return false }
     if s.setup.on { return y < HEADER_H }
     if y < HEADER_H {
-        if launcher_tools(s) && within(w, main_id().child("header").child("tools"), x, y) { return false }
         let row = main_id().child("header").child("search_row")
         // Without a text in it, the field has nothing to select either.
         if (s.query.len() > 0u64 || s.composing) && within(w, search_id(), x, y) { return false }
         return !(lead_does(s) is .Some(_) && within(w, back_id(), x, y)) && !within(w, row.child("filter"), x, y) && !on_bubble(s, w, x)
     }
     if is_bar(s) { return false }
-    if y >= WIN_H - strip_h(s) { return !within(w, footer_id().child("news").child("update"), x, y) }
+    if y >= WIN_H - strip_h(s) { return !within(w, footer_id().child("tools"), x, y) && !within(w, footer_id().child("commands"), x, y) && !within(w, footer_id().child("news").child("update"), x, y) }
     if previewing(s) { return false }
     if is_reading(s) { return !within(w, main_id().child("body"), x, y) }
     if asks_long(s) { return !within(w, main_id().child("long").child("sheet"), x, y) }
@@ -509,7 +509,7 @@ priv fn draw_menu(s: State, mut v: ui.View<Msg>, k: Inks, grown: f32, menu_in: f
     let menu_glide_st = v.style(ui.Style { bg: .Some(ink_of(k.base, 0.014, 0.085)), radius: 10.0, corners: .Squircle, overlay: true, blocks_input: false })
     // The words wait until the glass reaches under all of them, or for a few frames they stand beside it.
     let room_in = std.f32.max(0.0, std.f32.min(1.0, (grown - 0.965) / 0.03))
-    let menu_st = v.style(ui.Style { pad: ui.Insets.xy(MENU_PAD, MENU_PAD), opacity: if menu_in < room_in { menu_in } else { room_in }, overlay: true, blocks_input: false })
+    let menu_st = v.style(ui.Style { radius: FLOAT_RADIUS, bg: if s.os is .Linux { .Some(ui.Color.mix_srgb(ui.Color.from_rgb(s.pane.background, 1.0), k.ink, 0.07)) } else { .None }, pad: ui.Insets.xy(MENU_PAD, MENU_PAD), opacity: if menu_in < room_in { menu_in } else { room_in }, overlay: true, blocks_input: false })
     let menu_title_st = v.style(ui.Style { font: section_font, color: .Some(k.soft) })
     let menu_row_st = v.style(ui.Style { pressed_bg: .Some(press_ink(k.base)), bg: .Some(clear), hover_bg: .Some(clear), radius: 10.0, corners: .Squircle, pad: ui.Insets.xy(ROW_PAD - MENU_PAD, 0.0) })
     let menu_text_st = v.style(ui.Style { font: title_font, color: .Some(k.ink) })
@@ -537,7 +537,7 @@ priv fn draw_menu(s: State, mut v: ui.View<Msg>, k: Inks, grown: f32, menu_in: f
                     let choice = s.menu.items[i]
                     let on = i == s.menu.sel
                     let hint = s.os.keys(choice.hint)
-                    let label_room = menu_w(s) - 2.0 * ROW_PAD - caps_room(mut v, hint)
+                    let label_room = menu_w(s) - 2.0 * ROW_PAD - caps_room(mut v, hint) - 10.0
                     if choice.apart {
                         v.col("apart_$i", ui.Box { w: .Fill, h: .Fixed { pt: MENU_APART_H }, pad: ui.Insets.xy(ROW_PAD - MENU_PAD, 5.0) }) { mut v => v.rect("line", ui.Box { w: .Fill, h: .Fill, style: menu_line_st }) }
                     }
@@ -548,6 +548,28 @@ priv fn draw_menu(s: State, mut v: ui.View<Msg>, k: Inks, grown: f32, menu_in: f
                         v.space()
                         if hint.len() > 0u64 { keycaps(mut v, s.tongue.right, "hint", hint, cap_st, cap_ink) }
                     }
+                }
+            }
+        }
+    }
+}
+
+/// Keep scrolling rows clear of the footer controls even on transparent themes.
+fn footer_clearance(s: State) -> f32 { if s.os is .Linux { FOOTER_H - 10.0 } else { FOOTER_H / 2.0 } }
+
+priv fn search_commands(mut v: ui.View<Msg>, s: State, k: Inks, font: ui.Font, name_st: ui.StyleId, quiet_st: ui.StyleId, cap_ink: ui.StyleId) {
+    let .Some(item) = s.results.get_view(s.sel) else { return }
+    if only_tells(s, item) { return }
+    let cap = v.style(ui.Style { bg: .Some(ui.Color.mix_srgb(ui.Color.from_rgb(s.pane.background, 1.0), k.ink, 0.13)), radius: 5.0 })
+    let st = v.style(ui.Style { radius: 7.0, pad: ui.Insets.xy(8.0, 0.0), hover_bg: .Some(wash(k.base, 0.09, 0.08)) })
+    v.row("commands", ui.Box { w: .Hug, h: .Fixed { pt: PILL_H }, align: .Center, gap: 4.0 }) { mut v =>
+        for choice in [("primary", primary_label(s, item), "↩", Msg.ActivateSelected), ("actions", "Actions", "⌘K", .OpenActions)] {
+            if choice.1.len() > 0u64 && (choice.0 == "primary" || !decides(s)) {
+                v.row(choice.0, ui.Box { w: .Hug, h: .Fill, align: .Center, gap: 7.0, style: st }) { mut v =>
+                    v.on_click(choice.3.clone())
+                    v.describe(0u8, s.tongue.say(choice.1))
+                    words(mut v, "words", fit(mut v, s.tongue.say(choice.1), font, WORD_ROOM), font, if choice.0 == "primary" { name_st } else { quiet_st })
+                    keycaps(mut v, s.tongue.right, "keys", s.os.keys(choice.2), cap, cap_ink)
                 }
             }
         }
@@ -575,10 +597,11 @@ priv fn draw_foot(s: State, mut v: ui.View<Msg>, k: Inks, open: f32) {
     let say_st = v.style(ui.Style { font: word_font, color: .Some(if s.status_bad { red } else { k.title }) })
     v.stack("foot", ui.Box { w: .Fill, h: .Fixed { pt: FOOTER_H } }) { mut v =>
         if strip_h(s) == FOOTER_H { miss(mut v) }
-        v.row("footer", ui.Box { w: .Fill, h: .Fixed { pt: FOOTER_H }, align: .Center, style: v.style(ui.Style { opacity: covered(open) }), pad: ui.Insets { left: EDGE, right: EDGE } }) { mut v =>
+        v.row("footer", ui.Box { w: .Fill, h: .Fixed { pt: FOOTER_H }, align: .Center, style: v.style(ui.Style { overlay: s.os is .Linux, opacity: covered(open) }), pad: ui.Insets { left: EDGE, right: EDGE } }) { mut v =>
+            if s.os is .Linux { footer_tools(mut v, s) }
             if s.status.len() > 0u64 {
                 v.row("say", ui.Box { w: .Hug, h: .Fixed { pt: PILL_H }, align: .Center, style: pill_st }) { mut v =>
-                    words(mut v, "words", fit(mut v, said_status(s), word_font, 580.0), word_font, say_st)
+                    words(mut v, "words", fit(mut v, said_status(s), word_font, if s.os is .Linux { 540.0 } else { 580.0 }), word_font, say_st)
                 }
             } else {
                 v.row("news", ui.Box { w: .Hug, h: .Fixed { pt: PILL_H }, align: .Center }) { mut v =>
@@ -593,11 +616,16 @@ priv fn draw_foot(s: State, mut v: ui.View<Msg>, k: Inks, open: f32) {
                         v.spacer("after", .Fixed { pt: 12.0 }, .Fixed { pt: 1.0 })
                     }
                 }
-                // Only words: nothing here can be clicked, so nothing can be missed. Those that find no room are
+                if plain_search(s) {
+                    v.space()
+                    search_commands(mut v, s, k, quiet_font, name_st, quiet_soft_st, cap_ink)
+                    return
+                }
+                // Secondary hints that find no room are
                 // left out, the least important one first.
                 let hints: Vec<(str, str)> = [(h.0.clone(), fit(mut v, s.tongue.say(h.1), quiet_font, WORD_ROOM)) for h in (if shows_hints(s) { key_hints(s) } else { [] })]
                 let widths: Vec<f32> = [std.f32.ceil(v.measure_text(h.1, quiet_font)) for h in hints]
-                let room = WIN_W - 2.0 * INSET - if newer_version(s).len() > 0u64 { 190.0 } else { 0.0 }
+                let room = WIN_W - 2.0 * INSET - (if s.os is .Linux { 140.0 } else { 0.0 }) - if newer_version(s).len() > 0u64 { 190.0 } else { 0.0 }
                 let shown: u64 = 0
                 for i in 0..hints.len() {
                     for cap in s.os.keys(hints[i].0) { room -= cap_width(mut v, cap) + 3.0 }
@@ -678,35 +706,22 @@ priv fn field_keys(s: State, mut v: ui.View<Msg>) {
     }
 }
 
-// The Linux palette pairs the search field with the same controls as Quick Chat.
-fn launcher_tools(s: State) -> bool { s.os is .Linux }
+/// The main search starts at the left inset. Nested views retain their Back control.
+fn plain_search(s: State) -> bool { s.os is .Linux && !is_inside(s) }
 
-const BRAND_W: f32 = 80.0
-const TOOL_GROUP_W: f32 = 108.0
-const TOOL_GAP: f32 = 12.0
-const SEARCH_PAD: f32 = 10.0
+fn tool_glyph(name: str, s: State) -> ArtSpec { ArtSpec { size: 18.0, ..glyph(name, 16.0, s.pane.foreground) } }
 
-fn tool_glyph(name: str, s: State) -> ArtSpec {
-    ArtSpec { size: 18.0, ..glyph(name, 16.0, s.pane.foreground) }
-}
-
-priv fn brand(mut v: ui.View<Msg>, s: State, k: Inks, bg: ui.Color) {
+priv fn footer_tools(mut v: ui.View<Msg>, s: State) {
     let red = ui.Color.from_rgb(s.pane.pulse_red, 1.0)
-    let disc = v.style(ui.Style { radius: 13.5, bg: .Some(ui.Color.mix_srgb(bg, red, 0.15)) })
-    v.row("brand", ui.Box { w: .Fixed { pt: BRAND_W }, h: .Fill, gap: 8.0, align: .Center }) { mut v =>
-        v.row("mark", ui.Box { w: .Fixed { pt: 27.0 }, h: .Fixed { pt: 27.0 }, align: .Center, justify: .Center, style: disc }) { mut v =>
+    let button = v.style(ui.Style { radius: 7.0, hover_bg: .Some(ui.Color.from_rgb(s.pane.selection, 1.0)), pressed_bg: .Some(press_ink(ground(s))) })
+    v.row("tools", ui.Box { w: .Hug, h: .Fixed { pt: 32.0 }, align: .Center, gap: 2.0 }) { mut v =>
+        v.row("views", ui.Box { w: .Fixed { pt: 32.0 }, h: .Fill, align: .Center, justify: .Center, style: button }) { mut v =>
+            v.on_click(.OpenViews)
+            v.describe(0u8, s.tongue.say("Views"))
             v.canvas_static_styled("pulse_${s.pane.pulse_red}", ui.Size { w: 21.0, h: 21.0 }, ui.StyleId.none()) { mut c => pulse_trace(mut c, red) }
         }
-        v.text("name", "Pulse", v.style(ui.Style { color: .Some(k.ink), font: ui.Font.sized(14.0, TYPE_LABEL) }))
-    }
-}
-
-priv fn header_tools(mut v: ui.View<Msg>, s: State, panel: ui.Color) {
-    let group = v.style(ui.Style { radius: 10.0, bg: .Some(panel) })
-    let button = v.style(ui.Style { radius: 7.0, hover_bg: .Some(ui.Color.from_rgb(s.pane.selection, 1.0)), pressed_bg: .Some(press_ink(ground(s))) })
-    v.row("tools", ui.Box { w: .Fixed { pt: TOOL_GROUP_W }, h: .Fixed { pt: 36.0 }, align: .Center, justify: .Center, gap: 2.0, style: group }) { mut v =>
         for item in [("message-circle", "Ask Pulse", Msg.AskPulse), ("sliders", "Settings", .OpenSettings), ("cross", "Hide Pulse", .Hide)] {
-            v.row(item.0, ui.Box { w: .Fixed { pt: 32.0 }, h: .Fixed { pt: 32.0 }, align: .Center, justify: .Center, style: button }) { mut v =>
+            v.row(item.0, ui.Box { w: .Fixed { pt: 32.0 }, h: .Fill, align: .Center, justify: .Center, style: button }) { mut v =>
                 v.on_click(item.2.clone())
                 v.describe(0u8, s.tongue.say(item.1))
                 icon(mut v, s, "icon", tool_glyph(item.0, s), ui.StyleId.none())
@@ -742,12 +757,7 @@ fn draw(s: State, mut v: ui.View<Msg>) {
     let linux = s.os is .Linux
     let scrim = if s.native_glass || linux { clear } else if k.light { ui.Color.srgb(248u8, 247u8, 248u8, scrim_alpha(s)) } else { ui.Color.srgb(14u8, 11u8, 11u8, scrim_alpha(s)) }
     let root_st = v.style(ui.Style { bg: .Some(scrim) })
-    let tools = launcher_tools(s)
-    let bg = ui.Color.from_rgb(s.pane.background, 1.0)
-    let panel = ui.Color.mix_srgb(bg, k.ink, 0.05)
-    let outline = ui.Color.mix_srgb(panel, ui.Color.from_rgb(accent_of(s), 1.0), 0.37)
-    let search_st = if tools { v.style(ui.Style { radius: 11.0, border_w: 1.0, border: .Some(outline), bg: .Some(panel) }) } else { ui.StyleId.none() }
-    let field_font = ui.Font.sized(if tools { 16.0 } else { 20.0 }, TYPE_TEXT)
+    let field_font = ui.Font.sized(20.0, TYPE_TEXT)
     let field_st = v.style(ui.Style {
         bg: .Some(clear)
         hover_bg: .Some(clear)
@@ -767,18 +777,15 @@ fn draw(s: State, mut v: ui.View<Msg>) {
         window_keys(s, mut v)
 
         v.col("main", ui.Box { w: .Fill, h: .Fill }) { mut v =>
-            let pad = if tools { ui.Insets { left: 14.0, right: 10.0 } } else { ui.Insets { left: INSET - LEAD_OUT, right: INSET + beside_bar(s) } }
-            v.row("header", ui.Box { w: .Fill, h: .Fixed { pt: HEADER_H }, align: .Center, gap: if tools { TOOL_GAP } else { 0.0 }, pad }) { mut v =>
-                if tools { brand(mut v, s, k, bg) }
-                v.row("search_row", ui.Box { w: .Fill, h: .Fixed { pt: if tools { 40.0 } else { HEADER_H - 8.0 } }, align: .Center, gap: 10.0, style: search_st, pad: if tools { ui.Insets.xy(SEARCH_PAD, 0.0) } else { ui.Insets.zero() } }) { mut v =>
+            v.row("header", ui.Box { w: .Fill, h: .Fixed { pt: HEADER_H }, align: .Center, pad: ui.Insets { left: INSET - LEAD_OUT, right: INSET + beside_bar(s) } }) { mut v =>
+                v.row("search_row", ui.Box { w: .Fill, h: .Fixed { pt: HEADER_H - 8.0 }, align: .Center, gap: 10.0 }) { mut v =>
                     draw_ending(mut v, s, field_font, k.hint)
-                    draw_lead(s, mut v, press_st)
+                    if !plain_search(s) { draw_lead(s, mut v, press_st) }
                     search_field(mut v, s, field_font, field_spec)
                     field_keys(s, mut v)
                     draw_view_hint(s, mut v, quiet_font, k.quiet)
                     draw_filter(s, mut v)
                 }
-                if tools { header_tools(mut v, s, panel) }
             }
             if asks_long(s) { draw_long(mut v, s, view_st) } else if coming(s) || is_bar(s) {
                 // A bar shows nothing else, or Spotlight or the app answers in a moment. Words that flash by would only be in the way.
@@ -801,7 +808,7 @@ fn draw(s: State, mut v: ui.View<Msg>) {
 
         // While a menu is open, a click anywhere else only closes it.
         if menu { v.button_box("close", s.tongue.say("Close Menu"), .Fill, .Fill, v.style(unseen_style()), .CloseMenu) }
-        if menu || grown > 0.01 {
+        if !linux && (menu || grown > 0.01) {
             let skin = menu_skin(mut v, s, grown)
             v.col("skin_place", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: skin.x, top: skin.y } }) { mut v =>
                 v.rect("skin", ui.Box { w: .Fixed { pt: skin.w }, h: .Fixed { pt: skin.h }, style: v.style(ui.Style { radius: skin_radius(grown), opacity: skin_shown(s, grown), ..float_glass(s, k) }) })

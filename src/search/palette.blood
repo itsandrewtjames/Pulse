@@ -989,7 +989,7 @@ pub fn open_actions(mut s: State, from: Option<(f32, f32)>) {
     if first.len() == 0u64 { return }
     if s.quick_chat && !is_asking(s) {
         let act = pulse_draft(s)
-        if !(act is .None) { first.push(MenuItem { label: if act is .Compose { route: 0u64, .. } { "Ask Pulse About Query" } else { "Ask Pulse About Selection" }, act: .Run(act), hint: "Ctrl I" }) }
+        if !(act is .None) { first.push(MenuItem { label: if act is .Compose { route: 0u64, .. } { "Ask about query" } else { "Ask Pulse" }, act: .Run(act), hint: "⌘I" }) }
     }
     if item.kind is .File {
         let path = item.payload.clone()

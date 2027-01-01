@@ -15,6 +15,7 @@ priv const LONGEST_START: u64 = 40
 
 /// What the empty search field says.
 pub fn field_hint(s: State) -> str {
+    if plain_search(s) { return "Search apps, files, and commands…" }
     if s.mode is .Market && s.market.review is .Some(_) { return "Extensions" }
     if is_asking(s) { return asking_hint(s) }
     if is_showing(s) { return s.showing.shell.name.clone() }
@@ -88,10 +89,10 @@ fn draw_ending(mut v: ui.View<Msg>, s: State, font: ui.Font, ink: ui.Color) {
     // Not where the typed words end, but where these letters stand in the whole name: the letter before them decides how
     // close they are, and nothing moves when they are typed.
     let x = v.measure_text("${s.query}$rest", font) - wide
-    let outside = if launcher_tools(s) { 24.0 + BRAND_W + TOOL_GROUP_W + 2.0 * (TOOL_GAP + SEARCH_PAD) } else { INSET - LEAD_OUT + INSET }
-    let room = WIN_W - outside - FIELD_X - beside_words(mut v, s) - x - SEARCH_CARET_W
+    let start = if plain_search(s) { 0.0 } else { FIELD_X }
+    let room = WIN_W - (INSET - LEAD_OUT) - INSET - start - beside_words(mut v, s) - x - SEARCH_CARET_W
     if room <= 0.0 || (wide > room && room < LEAST_ENDING) { return }
-    let _ = v.paint_text(fit(mut v, rest, font, room), ui.PaintText { at: ui.Rect.new(FIELD_X + x + if launcher_tools(s) { SEARCH_PAD } else { 0.0 }, 0.0, room, SEARCH_FIELD_H), color: ink, font, pin_y: .Center })
+    let _ = v.paint_text(fit(mut v, rest, font, room), ui.PaintText { at: ui.Rect.new(start + x, 0.0, room, SEARCH_FIELD_H), color: ink, font, pin_y: .Center })
 }
 
 /// Note what only the scene knows: whether an input method is at work, and whether the cursor is somewhere else than at the

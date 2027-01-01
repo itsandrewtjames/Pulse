@@ -2223,17 +2223,33 @@ test "Linux launcher tools sit outside search and open a reviewed chat draft" {
     let s = State { os: .Linux, quick_chat: true }
     update(mut s, .SetQuery("12 * 48"))
     let w = drawn(s)
-    let head = main_id().child("header")
     let field = w.rect_of(search_id()) ?? ui.Rect.zero()
-    let group = head.child("tools")
-    let mark = w.rect_of(head.child("brand")) ?? ui.Rect.zero()
-    assert mark.w > 0.0 && mark.x + mark.w < field.x && field.w > 250.0
-    for name in ["message-circle", "sliders", "cross"] {
+    let group = footer_id().child("tools")
+    assert field.x <= INSET && field.w > WIN_W - 60.0
+    assert strip_h(s) == FOOTER_H
+    for name in ["views", "message-circle", "sliders", "cross"] {
         let r = w.rect_of(group.child(name)) ?? ui.Rect.zero()
-        assert r.w >= 32.0 && r.x > field.x + field.w && r.x + r.w <= WIN_W
+        assert r.w >= 32.0 && r.y >= WIN_H - FOOTER_H && r.x + r.w <= WIN_W
         assert !palette_grip(s, w, r.x + 16.0, r.y + 16.0)
     }
     let chat = w.rect_of(group.child("message-circle")) ?? ui.Rect.zero()
     click(mut s, chat.x + 16.0, chat.y + 16.0)
     assert s.action == Action.Compose { route: 0u64, text: "12 * 48" }
+}
+
+test "Linux footer actions follow the current result and do not drag the window" {
+    let s = State { os: .Linux, quick_chat: true }
+    update(mut s, .SetQuery("12 * 48"))
+    let w = drawn(s)
+    let commands = footer_id().child("commands")
+    let primary = w.rect_of(commands.child("primary")) ?? ui.Rect.zero()
+    let actions = w.rect_of(commands.child("actions")) ?? ui.Rect.zero()
+    assert primary.w > 0.0 && actions.w > 0.0 && primary.x + primary.w <= actions.x
+    assert actions.y >= WIN_H - FOOTER_H && actions.x + actions.w <= WIN_W
+    assert !palette_grip(s, w, actions.x + 8.0, actions.y + 8.0)
+    click(mut s, actions.x + 8.0, actions.y + 8.0)
+    assert s.menu.open
+    update(mut s, .CloseMenu)
+    click(mut s, primary.x + 8.0, primary.y + 8.0)
+    assert s.action is .Copy(_)
 }

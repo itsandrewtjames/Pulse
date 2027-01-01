@@ -93,7 +93,7 @@ pub fn output_actions(s: State, item: Option<ResultItem>) -> Vec<MenuItem> {
         out.push(MenuItem { label: "Copy", act: .Run(action_of(s, line)) })
         out.push(MenuItem { label: "Copy All", act: .Run(.Copy(all_printed(s))), hint: "⌘↩" })
     }
-    if s.os is .Linux && s.showing.over { out.push(MenuItem { label: "Explain Output in Pulse", act: .Run(.Compose { route: 1u64, text: all_printed(s) }), hint: "Ctrl I" }) }
+    if s.os is .Linux && s.showing.over { out.push(MenuItem { label: "Explain Output in Pulse", act: .Run(.Compose { route: 1u64, text: all_printed(s) }), hint: "⌘I" }) }
     if s.showing.over {
         out.push(MenuItem { label: "Run Again", act: .Run(.RunShell(sh.clone())), apart: out.len() > 0u64 })
     } else {

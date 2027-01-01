@@ -193,7 +193,7 @@ pub fn seen_art(s: State) -> Vec<ArtSpec> { [in_light(a, is_light(s)) for a in a
 priv fn art_of(s: State, span: (u64, u64)) -> Vec<ArtSpec> {
     if s.setup.on { return setup_art(s) }
     let out: Vec<ArtSpec> = [lead_art(s), more_art()]
-    if launcher_tools(s) {
+    if s.os is .Linux {
         for name in ["message-circle", "sliders", "cross"] { out.push(tool_glyph(name, s)) }
     }
     if newer_version(s).len() > 0u64 { out.push(update_art(s)) }

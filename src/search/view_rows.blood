@@ -42,7 +42,7 @@ struct RowPaint {
 priv fn row_paint(mut v: ui.View<Msg>, s: State, k: Inks, menu: bool, grown: f32, open: f32) -> RowPaint {
     // Behind an open menu everything but the row it is about steps back.
     let faded: f32 = if menu { 0.45 } else { 1.0 }
-    let title_font = ui.Font.sized(13.0, TYPE_TITLE)
+    let title_font = ui.Font.sized(if plain_search(s) { 14.0 } else { 13.0 }, TYPE_TITLE)
     let quiet_font = ui.Font.sized(12.0, TYPE_NOTE)
     let section_font = ui.Font.sized(11.0, TYPE_LABEL)
     let row = ui.Style { pressed_bg: .Some(press_ink(k.base)), radius: 10.0, corners: .Squircle, clip_children: true }
@@ -161,7 +161,7 @@ priv fn draw_light(s: State, mut v: ui.View<Msg>, p: RowPaint) -> f32 {
             // What Return does and the button are one thing, and move as one.
             if s.results.get_view(s.sel) is .Some(it) { if !p.menu && is_arriving(s, it) { draw_arriving(mut v, s, p.k.title) } }
             if sel_word.len() > 0u64 { v.text("word", sel_word, v.style(ui.Style { fade_enter: s.market.arriving.fresh.len() > 0u64, ..note_style(s.results[s.sel], p.quiet_font, p.k.soft, 1.0) })) }
-            if s.market.review is .Some(_) || only_tells(s, s.results[s.sel]) { v.spacer("end", .Fixed { pt: LIGHT_ROOM }, .Fixed { pt: 1.0 }) } else { more_button(mut v, s, p.more_face, p.dots, LIGHT_ROOM) }
+            if plain_search(s) || s.market.review is .Some(_) || only_tells(s, s.results[s.sel]) { v.spacer("end", .Fixed { pt: LIGHT_ROOM }, .Fixed { pt: 1.0 }) } else { more_button(mut v, s, p.more_face, p.dots, LIGHT_ROOM) }
         } }
     }
     sel_y + sel_h / 2.0
@@ -202,7 +202,7 @@ priv fn draw_row(s: State, mut v: ui.View<Msg>, p: RowPaint, i: u64, room: f32, 
             v.space()
         } else { draw_row_words(s, mut v, p, item, i, room, if on { 1.0 } else { clear_of }) }
         draw_number(s, mut v, p, i)
-        if on {
+        if on && !plain_search(s) {
             // The whole end of the row is the button, not only what looks like one.
             more_press(mut v, s, MORE_W, ROW_PAD, p.unseen, p.actions)
         }
@@ -214,7 +214,7 @@ priv fn draw_number(s: State, mut v: ui.View<Msg>, p: RowPaint, i: u64) {
     let keys = number_keys(s, i)
     if keys.len() == 0u64 { return }
     keycaps(mut v, s.tongue.right, "number", keys, p.cap, p.cap_letters)
-    if i != s.sel { v.spacer("keep", .Fixed { pt: MORE_W - ROW_PAD }, .Fixed { pt: 1.0 }) }
+    if i != s.sel || plain_search(s) { v.spacer("keep", .Fixed { pt: MORE_W - ROW_PAD }, .Fixed { pt: 1.0 }) }
 }
 
 /// The sign, the picture or the color at the start of a row.

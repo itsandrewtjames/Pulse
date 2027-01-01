@@ -367,7 +367,7 @@ fn sync_glass(s: State, w: ui.Scene<Msg>) -> bool needs { Native } {
     let list_w = if s.setup.on { 0.0 } else if is_reading(s) { LOG_W } else if s.mode.has_preview() && s.results.len() > 0u64 && !previewing(s) { NARROW_W } else { WIN_W }
     let shape = shape_of(w)
     let drop = drop_of(w)
-    let edge: Vec<f32> = [HEADER_H, top_fade(s), if !live_terminal(s) && strip_h(s) == FOOTER_H { FOOTER_H / 2.0 } else { 0.0 }, list_w, EDGE, shape[0], shape[1], drop[0], drop[1], drop[2], drop[3], if is_bar(s) { 1.0 } else { 0.0 }, come_now(w)]
+    let edge: Vec<f32> = [HEADER_H, top_fade(s), if !live_terminal(s) && strip_h(s) == FOOTER_H { footer_clearance(s) } else { 0.0 }, list_w, EDGE, shape[0], shape[1], drop[0], drop[1], drop[2], drop[3], if is_bar(s) { 1.0 } else { 0.0 }, come_now(w)]
     for n in necks_of(s, w) { edge.push(n) }
     let glass = Native.glass_sync(scrim_alpha(s), rim_fade(s), edge, rects) == 1u64
     glass
