@@ -36,7 +36,7 @@ test "each side has its command on Linux too" {
     for names in ["gnome", "kde"] {
         let found = linux_system(Desk { names: names.clone(), tools: TOOLS.clone() })
         for name in ["Toggle Dark Mode", "Toggle Wi-Fi", "Toggle Bluetooth"] {
-            let i = found.find_index(|e| e.name == name) ?? 99u64
+            let .Some(i) = found.find_index(|e| e.name == name) else { assert false }
             assert found[i].on.starts_with("s=on; ") && found[i].off.starts_with("s=off; ") && found[i].command.ends_with(found[i].on[6u64..])
         }
     }
