@@ -14,6 +14,7 @@ const paths = {
   web: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M3 12h18M12 3c-6 5-6 13 0 18M12 3c6 5 6 13 0 18",
   private: "M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3",
   send: "M12 20V4M5 11l7-7 7 7", stop: "M5 5h14v14H5z",
+  check: "M4 12l5 5L20 6",
   copy: "M8 8h12v13H8zM4 16V4h12", retry: "M4 4v6h6M4 10a8 8 0 1 1 1 7",
   edit: "M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4", trash: "M3 6h18M6 6l1 15h10l1-15M9 6V3h6v3",
   pin: "M8 3h8l-1 7 4 4H5l4-4zM12 14v7", paste: "M8 5H5v16h14V5h-3M8 3h8v4H8z",
@@ -26,7 +27,7 @@ const paths = {
   tag: "M3 4h9l9 9-8 8-10-10zM8 8h.1", branch: "M6 3v12a3 3 0 1 0 3 3M6 7a3 3 0 1 0 0-6M18 5a3 3 0 1 0 0 6M18 8c0 7-12 5-12 10",
   down: "M6 9l6 6 6-6", up: "M6 15l6-6 6 6", note: "M4 3h16v13l-5 5H4zM15 21v-5h5",
   download: "M12 3v12M7 10l5 5 5-5M4 17v4h16v-4",
-  compare: "M3 6h8v12H3zM13 6h8v12h-8z", more: "M5 12h.1M12 12h.1M19 12h.1",
+  compare: "M3 6h8v12H3zM13 6h8v12h-8z", more: "M4 12h1M11.5 12h1M19 12h1",
   collapse: "M4 8h16M4 16h16M9 11l3 3 3-3"
 };
 function icon(name) {
@@ -56,6 +57,7 @@ function btn(parent, label, fn, symbol = "", only = false, cls = "") {
   return node;
 }
 const post = (action, data = {}) => window.webkit?.messageHandlers?.pulse?.postMessage(JSON.stringify({ action, ...data }));
+$("model").prepend(icon("pulse"));
 const MAX_IMAGES = 4;
 let chats = [], sessionChats = [], current = null, signed = false, auth = "", deviceCode = "";
 let historyFilter = "all", searchMatches = [], searchIndex = 0;
@@ -93,6 +95,10 @@ function setMode(next) {
   if (next === "draft") document.body.classList.add("compact");
   if (next !== "chat") document.body.classList.add(next);
   $("workspace").hidden = next === "compact" || next === "draft";
+  const compact = document.body.classList.contains("compact");
+  const nav = $("navigation");
+  if (compact) $("tools").insertBefore(nav, $("send"));
+  else document.querySelector(".topbar").append(nav);
   post("resize", { mode: next });
 }
 function effectiveProvider() { return draft.provider || current?.provider || preferences.provider; }
@@ -120,10 +126,14 @@ function layout() {
   $("web").setAttribute("aria-pressed", String(useWeb && effectiveProvider() === "codex"));
   $("web").disabled = effectiveProvider() !== "codex";
   const model = models.find((item) => item.id === effectiveModel());
-  $("model").replaceChildren(icon("model"), document.createTextNode(model?.label || effectiveModel() || "Default"));
-  $("model").title = "Choose model";
+  const provider = providers.find(([key]) => key === effectiveProvider())?.[1] || "ChatGPT";
+  const name = model?.label || effectiveModel() || provider;
+  $("model-name").textContent = name;
+  $("model").title = "Choose model (" + name + ")";
+  $("model").setAttribute("aria-label", $("model").title);
+  input.placeholder = current ? "Ask a follow-up…" : newTemporary ? "Ask in a temporary chat…" : "Ask anything…";
   $("stop").hidden = !job;
-  $("send").replaceChildren(icon("send"), document.createTextNode(job ? "Queue" : "Send"));
+  $("send-label").textContent = job ? "Queue" : "Send";
   $("send").title = job ? "Queue message (Enter)" : "Send (Enter)";
 }
 function switchChat(chat) {
@@ -488,7 +498,7 @@ function markdown(text, message) {
     el(head, "span", language);
     const controls = el(head, "div");
     for (const [label, action, symbol] of [[folded.has(index) ? "Expand code" : "Collapse code", "collapse", "collapse"], ["Wrap", "wrap", "wrap"], ["Save snippet", "code-save", "note"], ["Copy code", "code-copy", "copy"]]) {
-      const b = btn(controls, label, null, symbol);
+      const b = btn(controls, label, null, symbol, true);
       b.dataset.action = action;
       if (action === "wrap") b.setAttribute("aria-pressed", String(wrapped.has(index)));
       if (action === "collapse") b.setAttribute("aria-expanded", String(!folded.has(index)));
@@ -547,18 +557,13 @@ function addMessage(message, index, streaming = false) {
   if (!streaming) {
     const actions = el(article, "div", "", "message-actions");
     const add = (label, action, symbol) => {
-      const b = btn(actions, label, null, symbol); b.dataset.action = action; return b;
+      const b = btn(actions, label, null, symbol, action !== "compare"); b.dataset.action = action; return b;
     };
     if (message.content) add("Copy", "copy", "copy");
     if (message.role === "assistant") {
-      if (message.content) add("Paste answer", "paste", "paste");
       add("Regenerate", "retry", "retry");
-      add("Regenerate with model", "retry-model", "model");
-      if (!current?.temporary) {
-        add("Save note", "note", "note");
-        add("Save snippet", "snippet", "note");
-      }
       if (hasComparisons(index)) add("Compare", "compare", "compare");
+      add("More answer actions", "more", "more").setAttribute("aria-haspopup", "listbox");
     } else add("Edit", "edit", "edit");
     if (message.role === "user" && index === current?.messages.length - 1) add("Retry", "retry", "retry");
   }
@@ -838,6 +843,32 @@ function setPreset(preset) {
   if (current && !current.temporary) saveChats();
   layout();
 }
+function copyFeedback(button, text) {
+  post("copy", { text });
+  const label = button.getAttribute("aria-label");
+  button.replaceChildren(icon("check"));
+  button.title = "Copied";
+  clearTimeout(button.feedbackTimer);
+  button.feedbackTimer = setTimeout(() => {
+    button.replaceChildren(icon("copy"));
+    button.title = label;
+  }, 1400);
+}
+function answerActions(index, message) {
+  const chat = current;
+  const choices = [
+    { label: "Regenerate with model", icon: "model", run: () => regenerateMenu(index) },
+    { label: "Paste answer", icon: "paste", run: () => confirmPaste(message.content) }
+  ];
+  if (!chat.temporary) choices.push(
+    { label: "Save note", icon: "note", run: () => post("saveNote", { name: chat.title, text: message.content, kind: "note" }) },
+    { label: "Save snippet", icon: "code", run: () => saveSnippet(message.content, chat.title) }
+  );
+  showChoices("Answer actions", choices.map(choice => ({ ...choice, run: () => {
+    closePopup();
+    if (current === chat && chat.messages[index] === message) choice.run();
+  }})));
+}
 main.addEventListener("click", (e) => {
   const link = e.target.closest("a");
   if (link) { e.preventDefault(); post("openLink", { url: link.getAttribute("href") }); return; }
@@ -849,22 +880,16 @@ main.addEventListener("click", (e) => {
   if (!message) return;
   switch (b.dataset.action) {
     case "copy":
-      post("copy", { text: message.content }); b.lastChild.textContent = "Copied"; break;
-    case "paste":
-      confirmPaste(message.content); break;
+      copyFeedback(b, message.content); break;
+    case "more":
+      answerActions(index, message); break;
     case "edit":
       editMessage(index); break;
     case "retry":
       retryMessage(index); break;
-    case "retry-model":
-      regenerateMenu(index); break;
+
     case "compare":
       compareResponses(index); break;
-    case "note":
-      if (!current.temporary) post("saveNote", { name: current.title, text: message.content, kind: "note" });
-      break;
-    case "snippet":
-      saveSnippet(message.content, current.title); break;
     case "code-save": {
       const block = b.closest(".code-block");
       saveSnippet(block.querySelector("pre").textContent, "Code snippet"); break;
@@ -880,7 +905,7 @@ main.addEventListener("click", (e) => {
     }
     case "code-copy": {
       const block = b.closest(".code-block");
-      post("copy", { text: block.querySelector("pre").textContent }); b.lastChild.textContent = "Copied"; break;
+      copyFeedback(b, block.querySelector("pre").textContent); break;
     }
     case "wrap": {
       const block = b.closest(".code-block"), id = Number(block.dataset.index);
@@ -1046,7 +1071,7 @@ function actionItems() {
   return [
     ...(lastAnswer() ? [{label:"Paste last answer",icon:"paste",hint:"Ctrl+Shift+Enter",run:()=>confirmPaste(lastAnswer())}] : []),
     { label: "New chat", icon: "plus", hint: "Ctrl+N", run: fresh },
-    { label: "Search history", icon: "history", run: () => toggleHistory(true) },
+    { label: "Search history", icon: "history", hint: "Ctrl+H", run: () => toggleHistory(true) },
     { label: "Estimated text usage", icon: "model", run: inspectUsage },
     ...(main.querySelector(".markdown a[href]") ? [{label:"Conversation links", icon:"web", run:showSources}] : []),
     ...(!current?.temporary && !newTemporary && (input.value.trim() || current?.messages.length) ?
@@ -1232,6 +1257,9 @@ document.addEventListener("keydown", (e) => {
     const shortcut = "Ctrl+Alt+" + e.key.toUpperCase();
     const command = (preferences.commands || []).find((item) => item.shortcut?.toLowerCase() === shortcut.toLowerCase());
     if (command) { e.preventDefault(); runCommand(command.name); return; }
+  }
+  if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "h") {
+    e.preventDefault(); toggleHistory(); return;
   }
   if (e.ctrlKey && !e.altKey && e.key.toLowerCase() === "k") {
     e.preventDefault(); actionsMenu(); return;

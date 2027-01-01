@@ -11,19 +11,13 @@
   <script defer src="preferences.js"></script>
   <script defer src="chat.js"></script>
 </head>
-<body class="compact">
+<body class="quick-chat compact">
   <header class="topbar">
-    <div class="brand" aria-label="Pulse">
-      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 16h6l4-9 6 18 4-9h6"/></svg>
-      <span>Pulse</span>
-    </div>
-    <span class="heading-divider"></span>
     <span id="chat-title">Quick Chat</span>
-    <nav class="top-actions" aria-label="Chat controls">
+    <nav id="navigation" class="top-actions" aria-label="Chat controls">
       <button id="search-chat" class="icon-button" title="Search conversation (Ctrl+F)" aria-label="Search conversation" data-icon="search"></button>
-      <button id="history" class="icon-button" title="Chat history" aria-label="Chat history" aria-pressed="false" data-icon="history"></button>
+      <button id="history" class="icon-button" title="Chat history (Ctrl+H)" aria-label="Chat history" aria-pressed="false" data-icon="history"></button>
       <button id="new" class="icon-button" title="New chat (Ctrl+N)" aria-label="New chat" data-icon="plus"></button>
-      <button id="actions" class="icon-button" title="Actions (Ctrl+K)" aria-label="Actions" data-icon="command"></button>
       <button id="account" class="icon-button" title="Account" aria-label="Account" data-icon="user"></button>
       <button id="close" class="icon-button" title="Hide (Esc)" aria-label="Hide" data-icon="close"></button>
     </nav>
@@ -56,15 +50,15 @@
     <label class="sr-only" for="input">Message</label>
     <textarea id="input" rows="1" maxlength="24000" placeholder="Ask anything…" aria-label="Message" spellcheck="true"></textarea>
     <input id="picker" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden />
-    <div class="tools">
+    <div class="tools" id="tools">
+      <button id="model" title="Choose model" aria-label="Choose model"><span id="model-name"></span></button>
       <button id="attach" class="icon-button" title="Attach images (Ctrl+O)" aria-label="Attach images" data-icon="attach"></button>
-      <button id="context" class="tool-button" title="Add context (@)" data-icon="context">Context</button>
-      <span class="tool-divider"></span>
-      <button id="model" class="tool-button" title="Choose model" data-icon="model">Default</button>
-      <button id="deep" class="tool-button" title="Use more reasoning" aria-pressed="false" data-icon="think">Think</button>
-      <button id="web" class="tool-button" title="Allow web search" aria-pressed="false" data-icon="web">Web</button>
+      <button id="context" aria-label="Add context" class="icon-button" title="Add context (@)" data-icon="context"></button>
+      <button id="deep" aria-label="Use more reasoning" class="icon-button" title="Use more reasoning" aria-pressed="false" data-icon="think"></button>
+      <button id="web" aria-label="Allow web search" class="icon-button" title="Allow web search" aria-pressed="false" data-icon="web"></button>
       <button id="private" class="icon-button" title="Temporary chat" aria-label="Temporary chat" aria-pressed="false" data-icon="private"></button>
-      <button id="send" class="primary" title="Send (Enter)" data-icon="send">Send</button>
+      <button id="send" title="Send (Enter)"><span id="send-label">Send</span><kbd aria-hidden="true">Enter</kbd></button>
+      <button id="actions" title="Actions (Ctrl+K)" aria-label="Actions">Actions<kbd aria-hidden="true">Ctrl</kbd><kbd aria-hidden="true">K</kbd></button>
       <button id="stop" class="icon-button" title="Stop response" aria-label="Stop response" data-icon="stop" hidden></button>
     </div>
   </footer>

@@ -386,9 +386,9 @@ class Chat(Overlay):
         if self.docked:
             return
         width, height = {
-            "compact": (740, 164),
-            "draft": (740, 246),
-            "chat": (800, 574),
+            "compact": (760, 116),
+            "draft": (760, 228),
+            "chat": (760, 500),
             "wide": (1040, 700),
         }[mode]
         display = self.window.get_display()

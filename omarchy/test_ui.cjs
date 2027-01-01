@@ -73,6 +73,17 @@ const assets = {
       signed: false,
       preferences: { commands: [], memoryEnabled: true },
     });
+    for (const width of [760, 390, 320]) {
+      await page.setViewportSize({ width, height: 116 });
+      assert(await page.locator("#tools").evaluate(n => n.scrollWidth <= n.clientWidth));
+      assert(await page.locator("#input").isVisible());
+      assert(await page.locator("#actions").isVisible());
+    }
+    await page.setViewportSize({width:760,height:500});
+    await page.keyboard.press("Control+h");
+    assert(await page.locator("#filter").isVisible());
+    await page.keyboard.press("Control+h");
+    assert(await page.locator("#sidebar").isHidden());
     await page.click("#account");
     await page.getByText("Use device code").click();
     await page.getByRole("button", {name:"Cancel", exact: true}).click();
@@ -158,7 +169,12 @@ const assets = {
     await page.getByRole("searchbox", { name: "Find in conversation" }).fill("Original");
     assert.equal(await page.locator("#match-count").textContent(), "1 of 1");
     await page.click("#close-search");
-    await page.getByRole("button", { name: "Regenerate with model" }).click();
+    const copyCode = page.getByRole("button", { name: "Copy code" });
+    await copyCode.click();
+    assert.equal(await copyCode.getAttribute("title"), "Copied");
+    assert.equal(await copyCode.locator("svg path").count(), 1);
+    await page.getByRole("button", { name: "More answer actions" }).click();
+    await page.getByRole("option", { name: "Regenerate with model" }).click();
     await receive({ models: [{ id: "local", label: "Local model" }], provider: "codex" });
     await page.locator("#popover").getByRole("button", { name: "Ollama" }).click();
     await receive({ models: [{ id: "local", label: "Local model" }], provider: "ollama" });

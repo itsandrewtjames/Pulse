@@ -22,7 +22,7 @@ Use **Alt+Q** (Option+Q) for Quick Chat after binding it below. Sign in once in 
 - Attach up to four PNG, JPEG or WebP images with the paperclip or Ctrl+O, paste a screenshot with Ctrl+V, or drop images into Quick Chat. Review or remove them before sending. If you send images alone, Pulse asks for a description.
 - Images are resized to at most 2400 pixels on the longest side. Saved chats keep local copies for retries and follow-ups. Deleting a chat removes its unshared copies. Temporary chats use short-lived request files and skip history. Each request includes up to four recent images from that chat.
 - Enter sends a message. Shift+Enter inserts a line break. Ctrl+Shift+V inserts the Wayland primary selection for review before sending.
-- Ctrl+K opens actions. Use History to search titles and messages. Pin, rename or delete a chat from history.
+- Ctrl+K opens actions. Ctrl+H opens history to search titles and messages. Use the menu below a reply to save it, paste it or regenerate with another model. Pin, rename or delete a chat from history.
 - Ctrl+N starts fresh. Turn on Temporary before the first message to skip saving that conversation. Esc returns from a panel or hides the overlay. Hiding retains the current conversation in memory.
 - Think requests higher reasoning effort. Copy individual answers or code blocks, stop a request, or retry the most recent answer.
 
