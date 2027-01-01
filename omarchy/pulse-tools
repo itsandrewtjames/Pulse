@@ -1,0 +1,288 @@
+#!/usr/bin/python -I
+"""Keyboard pickers for Pulse's embedded PTY. Labels are never executed."""
+
+import json
+import os
+from pathlib import Path
+import re
+import subprocess as sp
+import sys
+import tomllib
+
+HOME = Path.home()
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
+CURRENT = (
+    Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "omarchy/current"
+)
+os.environ.setdefault("OMARCHY_PATH", "/usr/share/omarchy")
+
+
+def output(*args):
+    return sp.check_output(args, text=True, errors="replace", timeout=15)
+
+
+def clean(s):
+    return "".join(c if c.isprintable() else " " for c in s)
+
+
+def pick(title, items, preview=None):
+    items = list(items)
+    if not items:
+        raise ValueError("No entries available.")
+    cmd = [
+        "fzf",
+        "--layout=reverse",
+        "--no-multi",
+        "--info=inline",
+        "--no-mouse",
+        "--pointer=│",
+        "--marker=+",
+        "--prompt=" + title + "  ",
+        "--delimiter=\\t",
+        "--with-nth=2..",
+        "--header=Enter  Select     Ctrl+C  Cancel",
+    ]
+    if preview:
+        cmd += ["--preview=" + preview, "--preview-window=down:50%:wrap"]
+    result = sp.run(
+        cmd,
+        input="".join(f"{i}\t{clean(label)}\n" for i, (label, _) in enumerate(items)),
+        stdout=sp.PIPE,
+        text=True,
+        env={
+            **os.environ,
+            "FZF_DEFAULT_OPTS": "",
+            "FZF_DEFAULT_OPTS_FILE": "/dev/null",
+        },
+    )
+    if result.returncode in (1, 130):
+        raise SystemExit(0)
+    result.check_returncode()
+    return items[int(result.stdout.split("\t")[0])][1]
+
+
+def confirm(text):
+    if input(clean(text) + " [y/N] ").strip().lower() not in ("y", "yes"):
+        raise SystemExit(0)
+
+
+def theme():
+    current = (
+        (CURRENT / "theme.name").read_text().strip()
+        if (CURRENT / "theme.name").exists()
+        else ""
+    )
+
+    def row(name):
+        for root in (
+            CONFIG / "omarchy/themes",
+            Path(os.environ["OMARCHY_PATH"]) / "themes",
+        ):
+            try:
+                colors = tomllib.loads((root / name / "colors.toml").read_text())
+                return (
+                    f"{name.replace('-', ' ').title():<25} {colors.get('mode', ''):<8} {colors.get('accent', ''):<9}"
+                    + ("  Current" if name == current else "")
+                )
+            except (OSError, ValueError):
+                pass
+        return name
+
+    chosen = pick(
+        "Theme",
+        (
+            (row(n), n)
+            for n in output("omarchy-theme-list", "--folders").splitlines()
+            if n
+        ),
+    )
+    return ["omarchy-theme-set", chosen]
+
+
+def background():
+    name = (CURRENT / "theme.name").read_text().strip()
+    roots = [CURRENT / "theme/backgrounds", CONFIG / "omarchy/backgrounds" / name]
+    formats = {
+        ".png",
+        ".jpeg",
+        ".jpg",
+        ".bmp",
+        ".gif",
+        ".webp",
+        ".mp4",
+        ".m4v",
+        ".mov",
+        ".webm",
+        ".mkv",
+        ".avi",
+    }
+    items = [
+        (
+            f"{p.name}   {p.stat().st_size / 1048576:.1f} MB   {'Theme' if not i else 'Personal'}",
+            p,
+        )
+        for i, d in enumerate(roots)
+        if d.is_dir()
+        for p in sorted(d.iterdir())
+        if p.is_file() and p.suffix.lower() in formats
+    ]
+    return ["omarchy-theme-bg-set", str(pick("Background", items))]
+
+
+def packages(install):
+    action = "Install" if install else "Remove"
+    names = output("pacman", "-Slq" if install else "-Qq").splitlines()
+    package = pick(
+        action,
+        (
+            (n, n)
+            for n in sorted(set(names))
+            if re.fullmatch(r"[a-zA-Z0-9@_+.][\w+@.-]*", n)
+        ),
+        "pacman " + ("-Si" if install else "-Qi") + " -- {2}",
+    )
+    confirm(f"{action} {package}?")
+    return ["sudo", "pacman", "-S" if install else "-R", "--", package]
+
+
+def workspaces():
+    rows = json.loads(output("hyprctl", "-j", "workspaces"))
+    clients = json.loads(output("hyprctl", "-j", "clients"))
+    choices = []
+    for w in sorted(rows, key=lambda w: w["id"]):
+        wid = w["id"]
+        if wid < 0:
+            continue
+        choices.append(
+            (
+                f"{w['name']}   {w['monitor']}   {w['windows']} windows",
+                ["workspace", str(wid) if wid > 0 else "name:" + w["name"]],
+            )
+        )
+        for c in clients:
+            if c["workspace"]["id"] == wid and re.fullmatch(
+                "0x[0-9a-f]+", c["address"]
+            ):
+                choices.append(
+                    (
+                        f"    {c['class']}   {c['title']}",
+                        ["focuswindow", "address:" + c["address"]],
+                    )
+                )
+    return ["hyprctl", "dispatch", *pick("Workspace", choices)]
+
+
+def extensions():
+    action = pick(
+        "Extensions",
+        [
+            ("Omarchy plugins   Enable or disable a local plugin", "plugins"),
+            ("Pulse workflows   Inspect local scripts", "scripts"),
+            ("AI commands   Review a prompt in chat", "commands"),
+        ],
+    )
+    if action == "scripts":
+        scripts = CONFIG / "pulse-launcher/scripts"
+        path = pick(
+            "Inspect",
+            (
+                (p.name, p)
+                for p in sorted(scripts.glob("*"))
+                if p.is_file() and not p.is_symlink()
+            ),
+        )
+        with path.open("r", errors="replace") as f:
+            for line in f.read(32000).splitlines():
+                print(clean(line))
+        return
+    if action == "commands":
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "share/pulse"))
+        import workspace
+
+        commands = workspace.BUILTINS + workspace.load(
+            CURRENT.parents[1] / "pulse/chat/preferences.json"
+        ).get("commands", [])
+        return [
+            "pulse",
+            "chat",
+            "--command",
+            pick("Command", ((c["name"], c["name"]) for c in commands)),
+        ]
+    rows = json.loads(output("omarchy-plugin-list", "--json"))
+    plugin = pick(
+        "Plugin",
+        (
+            (f"{'On ' if p['enabled'] else 'Off'}   {p['name']}   {p['id']}", p)
+            for p in rows
+            if not p["enabled"] or p["canDisable"]
+        ),
+    )
+    action = "disable" if plugin["enabled"] else "enable"
+    if not re.fullmatch(r"[a-zA-Z0-9][\w.-]*", plugin["id"]):
+        raise ValueError("Invalid plugin ID.")
+    confirm(f"{action.title()} {plugin['name']}?")
+    return ["omarchy-plugin-" + action, plugin["id"]]
+
+
+def dev():
+    options = [
+        ("Git status", ["git", "status", "--short", "--branch"]),
+        ("Git changes", ["git", "diff", "--stat"]),
+        ("Git recent commits", ["git", "log", "-15", "--oneline"]),
+        ("GitHub pull requests", ["gh", "pr", "list"]),
+        ("GitHub issues", ["gh", "issue", "list"]),
+        ("Docker containers", ["docker", "ps", "-a"]),
+        ("Docker images", ["docker", "images"]),
+        ("Listening ports", ["ss", "-lntup"]),
+        (
+            "Processes by memory",
+            ["ps", "-u", str(os.getuid()), "-o", "pid,%cpu,%mem,comm", "--sort=-rss"],
+        ),
+    ]
+    cmd = pick("Developer", options)
+    if cmd[0] in ("git", "gh"):
+        repos = sorted(
+            {
+                p.parent
+                for root in [HOME / "repos", HOME / "Projects", HOME / "code"]
+                for p in root.glob("*/.git")
+            }
+        )
+        os.chdir(pick("Repository", ((str(p.relative_to(HOME)), p) for p in repos)))
+    return cmd
+
+
+def settings():
+    catalog = json.loads(output("omarchy-control", "catalog", "--json"))
+    selected = pick(
+        "Settings",
+        (
+            (f"{r['page'].title()}   {r['section']}   {r['label']}", r["id"])
+            for r in catalog
+            if r.get("available")
+        ),
+    )
+    if selected in ("appearance.theme", "appearance.background"):
+        return TOOLS[selected]()
+    return ["omarchy-control", "open", "--setting", selected]
+
+
+TOOLS = {
+    "appearance.theme": theme,
+    "appearance.background": background,
+    "install": lambda: packages(True),
+    "remove": lambda: packages(False),
+    "settings": settings,
+    "workspaces": workspaces,
+    "dev": dev,
+    "extensions": extensions,
+}
+if __name__ == "__main__":
+    try:
+        command = TOOLS[sys.argv[1]]()
+        if command:
+            os.execvp(command[0], command)
+    except (EOFError, KeyboardInterrupt):
+        pass
+    except (IndexError, KeyError, OSError, ValueError, sp.SubprocessError) as e:
+        sys.exit("Pulse could not open this tool. " + clean(str(e)))
