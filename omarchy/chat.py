@@ -23,6 +23,10 @@ from gi.repository import Gdk, Gio, GLib, Gtk, WebKit
 from gi.repository import Gtk4LayerShell as Layer
 
 ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
+import workspace
+from pulse_context import Context
+
 STATE = Path(os.getenv("XDG_STATE_HOME") or Path.home() / ".local/state")
 DATA = STATE / "pulse/chat"
 THEME = STATE / "omarchy/current/theme/colors.toml"
@@ -139,7 +143,8 @@ def request(messages, deep=False, folder=None):
                 raise ValueError("Invalid context")
             turn["contexts"] = [
                 {"name": str(c["name"])[:160], "text": str(c["text"])[:24000]}
-                for c in contexts if isinstance(c, dict) and "name" in c and "text" in c
+                for c in contexts
+                if isinstance(c, dict) and "name" in c and "text" in c
             ]
         turns.append(turn)
     if turns[-1]["role"] != "user":
@@ -156,17 +161,22 @@ def request(messages, deep=False, folder=None):
         turn["images"] = len(group)
     transcript = "\n".join(json.dumps(m, ensure_ascii=False) for m in turns)
     prompt = sp.run(
-        [BINARY, "--chat-context"], input=transcript, text=True,
-        capture_output=True, check=True, timeout=10,
+        [BINARY, "--chat-context"],
+        input=transcript,
+        text=True,
+        capture_output=True,
+        check=True,
+        timeout=10,
     ).stdout
-    prompt = prompt.replace("Do not run tools or access files.",
-                            "Use only the tools explicitly enabled for this request.")
+    prompt = prompt.replace(
+        "Do not run tools or access files.",
+        "Use only the tools explicitly enabled for this request.",
+    )
     count = sum(
-        json.loads(line).get("images", 0)
-        for line in prompt.split("\n")[1:] if line
+        json.loads(line).get("images", 0) for line in prompt.split("\n")[1:] if line
     )
     paths = []
-    for image in images[len(images) - count:]:
+    for image in images[len(images) - count :]:
         path = image_path(image)
         if "data" in image:
             if not folder:
@@ -177,8 +187,10 @@ def request(messages, deep=False, folder=None):
             raise ValueError("Missing attachment")
         paths.append(str(path))
     if paths:
-        prompt = ("Images follow in conversation order. Each images field counts the images for that message.\n"
-                  + prompt)
+        prompt = (
+            "Images follow in conversation order. Each images field counts the images for that message.\n"
+            + prompt
+        )
     return prompt, paths
 
 
@@ -192,14 +204,26 @@ def provider_request(data, folder):
         raise ValueError("Unknown provider")
     model = data.get("model") or ""
     effort = data.get("effort") or ("high" if data.get("deep") else "")
-    if not isinstance(model, str) or len(model) > 200 or not isinstance(effort, str) or len(effort) > 32:
+    if (
+        not isinstance(model, str)
+        or len(model) > 200
+        or not isinstance(effort, str)
+        or len(effort) > 32
+    ):
         raise ValueError("Invalid model settings")
     prompt, images = request(data["messages"], data.get("deep"), folder)
     memory = data.get("memory", "")
-    return {"provider": provider, "model": model, "effort": effort,
-            "web": provider == "codex" and bool(data.get("web")),
-            "memory": memory[:24000] if isinstance(memory, str) and not data.get("temporary") else "",
-            "prompt": prompt, "images": images}
+    return {
+        "provider": provider,
+        "model": model,
+        "effort": effort,
+        "web": provider == "codex" and bool(data.get("web")),
+        "memory": memory[:24000]
+        if isinstance(memory, str) and not data.get("temporary")
+        else "",
+        "prompt": prompt,
+        "images": images,
+    }
 
 
 class Overlay(Gtk.Application):
@@ -229,7 +253,10 @@ class Overlay(Gtk.Application):
             return
         self.window = w = Gtk.ApplicationWindow(application=self, title="Pulse")
         w.set_decorated(False)
-        w.set_default_size(760, 540)
+        if self.mode == "chat":
+            self.resize("compact")
+        else:
+            w.set_default_size(760, 540)
         Layer.init_for_window(w)
         Layer.set_namespace(w, "pulse-" + self.mode)
         Layer.set_layer(w, Layer.Layer.OVERLAY)
@@ -297,6 +324,51 @@ class Overlay(Gtk.Application):
 
 
 class Chat(Overlay):
+    def __init__(self):
+        super().__init__()
+        self.context = Context(self)
+        self.last_terminal = ""
+        self.pending = []
+        self.prefs = workspace.load(DATA / "preferences.json")
+        action = Gio.SimpleAction.new("compose", GLib.VariantType.new("(ss)"))
+        action.connect("activate", self.compose)
+        self.add_action(action)
+
+    def resize(self, mode):
+        width, height = {
+            "compact": (740, 164),
+            "chat": (800, 574),
+            "wide": (1040, 700),
+        }[mode]
+        display = self.window.get_display()
+        surface = self.window.get_surface()
+        monitor = (
+            display.get_monitor_at_surface(surface)
+            if surface
+            else display.get_monitors().get_item(0)
+        )
+        if monitor:
+            rect = monitor.get_geometry()
+            width, height = min(width, rect.width - 24), min(height, rect.height - 24)
+        self.window.set_default_size(width, height)
+
+    def do_activate(self):
+        if not self.window or not self.window.get_visible():
+            self.context.capture_target()
+        super().do_activate()
+
+    def compose(self, action, parameter):
+        self.pending.append(parameter.unpack())
+        if not self.window or not self.window.get_visible():
+            self.activate()
+        self.flush_drafts()
+
+    def flush_drafts(self):
+        if self.ready and self.pending:
+            workspace.compose(self, *self.pending.pop(0))
+            if self.pending:
+                GLib.idle_add(self.flush_drafts)
+
     def choose_images(self, web, request):
         # A layer-shell overlay otherwise stays above the system file picker.
         dialog = Gtk.FileDialog(title="Attach images")
@@ -361,15 +433,22 @@ class Chat(Overlay):
         if provider in self.discovery:
             return
         proc = sp.Popen(
-            provider_args() + ["models"], env=environment(), cwd=DATA / "empty",
-            stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.DEVNULL, text=True,
+            provider_args() + ["models"],
+            env=environment(),
+            cwd=DATA / "empty",
+            stdin=sp.PIPE,
+            stdout=sp.PIPE,
+            stderr=sp.DEVNULL,
+            text=True,
             start_new_session=True,
         )
         self.discovery[provider] = proc
 
         def load():
             try:
-                stdout, _ = proc.communicate(json.dumps({"provider": provider}), timeout=35)
+                stdout, _ = proc.communicate(
+                    json.dumps({"provider": provider}), timeout=35
+                )
                 if proc.returncode:
                     raise ValueError("Discovery failed")
                 data = json.loads(stdout.splitlines()[-1])
@@ -380,8 +459,11 @@ class Chat(Overlay):
                     except ProcessLookupError:
                         pass
                     proc.wait()
-                data = {"models": [], "provider": provider,
-                        "providerError": "Couldn’t load models. Check the provider and retry."}
+                data = {
+                    "models": [],
+                    "provider": provider,
+                    "providerError": "Couldn’t load models. Check the provider and retry.",
+                }
             GLib.idle_add(self.models_loaded, provider, proc, data)
 
         threading.Thread(target=load, daemon=True).start()
@@ -407,10 +489,14 @@ class Chat(Overlay):
         self.authenticating = action != "ask"
         if action == "ask":
             try:
-                payload = json.dumps(provider_request(data, files.name), ensure_ascii=False)
+                payload = json.dumps(
+                    provider_request(data, files.name), ensure_ascii=False
+                )
             except (OSError, ValueError, KeyError, TypeError, sp.SubprocessError):
                 files.cleanup()
-                self.emit_ui(error="Couldn’t prepare this chat. Check the message and attachments, then retry.")
+                self.emit_ui(
+                    error="Couldn’t prepare this chat. Check the message and attachments, then retry."
+                )
                 return
             args = provider_args() + ["ask"]
         else:
@@ -421,8 +507,13 @@ class Chat(Overlay):
             self.window.set_visible(False)
         try:
             self.job = proc = sp.Popen(
-                args, env=environment(), cwd=DATA / "empty", start_new_session=True,
-                stdin=sp.PIPE, stdout=sp.PIPE, text=True,
+                args,
+                env=environment(),
+                cwd=DATA / "empty",
+                start_new_session=True,
+                stdin=sp.PIPE,
+                stdout=sp.PIPE,
+                text=True,
                 stderr=sp.DEVNULL if payload is not None else sp.STDOUT,
             )
         except OSError:
@@ -444,11 +535,15 @@ class Chat(Overlay):
                             GLib.idle_add(self.finish, token, result)
                             break
                         if isinstance(result.get("delta"), str):
-                            GLib.idle_add(self.progress, token, {"delta": result["delta"]})
+                            GLib.idle_add(
+                                self.progress, token, {"delta": result["delta"]}
+                            )
                     proc.wait(timeout=5)
                     if terminal:
                         return
-                    message = "No reply. Check your connection or sign in again, then retry."
+                    message = (
+                        "No reply. Check your connection or sign in again, then retry."
+                    )
                 else:
                     for line in proc.stdout:
                         clean = re.sub(r"\x1b\[[0-9;]*m", "", line)
@@ -501,13 +596,41 @@ class Chat(Overlay):
                     theme=read_theme(),
                     chats=json.loads(path.read_text()) if path.exists() else [],
                     signed=self.status(),
+                    preferences={**self.prefs, "builtins": workspace.BUILTINS},
+                    capabilities=self.context.capabilities(),
                 )
-                self.models("codex")
+                self.models(self.prefs.get("provider", "codex"))
+                self.flush_drafts()
+            elif action == "preferences":
+                self.prefs = workspace.save(
+                    DATA / "preferences.json", data["preferences"]
+                )
+            elif action == "command":
+                workspace.compose(self, "prompt", data["name"])
+            elif action == "context":
+                self.context.request(data["kind"])
+            elif action == "paste":
+                self.context.paste(data["text"])
+            elif action == "resize":
+                self.resize(data["mode"])
+            elif action == "preview":
+                raw = image_path(data).read_bytes()
+                self.emit_ui(
+                    preview={
+                        "id": data["id"],
+                        "data": "data:image/png;base64,"
+                        + base64.b64encode(raw).decode(),
+                    }
+                )
+            elif action == "openLink" and workspace.allowed_link(data["url"]):
+                Gio.AppInfo.launch_default_for_uri(data["url"], None)
+                self.window.set_visible(False)
             elif action == "models":
                 self.models(data.get("provider", "codex"))
             elif action == "save":
                 self.emit_ui(saved=save_chats(data["chats"]))
             elif action in ("login", "device", "logout", "ask"):
+                data["memory"] = workspace.memory(self.prefs, data.get("temporary"))
                 self.start(action, data)
             elif action == "openDevice":
                 self.window.set_visible(False)
@@ -540,6 +663,7 @@ class Chat(Overlay):
             )
 
     def do_shutdown(self):
+        self.context.close()
         self.stop()
         for proc in self.discovery.values():
             if proc.poll() is None:
@@ -651,4 +775,27 @@ if __name__ == "__main__":
     else:
         for folder in (DATA, DATA / "codex", DATA / "empty"):
             folder.mkdir(exist_ok=True, parents=True, mode=0o700)
-        Chat().run([])
+        app = Chat()
+        if len(sys.argv) == 3 and sys.argv[1] in ("compose", "command"):
+            if sys.argv[1] == "command":
+                payload = ("prompt", sys.argv[2])
+            elif sys.argv[2] == "image":
+                payload = (
+                    "image",
+                    base64.b64encode(sys.stdin.buffer.read(16 * 1024 * 1024)).decode(),
+                )
+            else:
+                stream = sys.stdin.buffer
+                if sys.argv[2] == "terminal" and stream.seekable():
+                    stream.seek(max(0, os.fstat(stream.fileno()).st_size - 64000))
+                payload = (
+                    sys.argv[2],
+                    stream.read(64000).decode("utf8", "replace").replace(chr(0), ""),
+                )
+            app.register(None)
+            if app.get_is_remote():
+                app.activate_action("compose", GLib.Variant("(ss)", payload))
+                app.get_dbus_connection().flush_sync(None)
+                sys.exit(0)
+            app.pending.append(payload)
+        app.run([])
