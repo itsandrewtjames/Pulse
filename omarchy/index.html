@@ -20,6 +20,7 @@
     <span class="heading-divider"></span>
     <span id="chat-title">Quick Chat</span>
     <nav class="top-actions" aria-label="Chat controls">
+      <button id="search-chat" class="icon-button" title="Search conversation (Ctrl+F)" aria-label="Search conversation" data-icon="search"></button>
       <button id="history" class="icon-button" title="Chat history" aria-label="Chat history" aria-pressed="false" data-icon="history"></button>
       <button id="new" class="icon-button" title="New chat (Ctrl+N)" aria-label="New chat" data-icon="plus"></button>
       <button id="actions" class="icon-button" title="Actions (Ctrl+K)" aria-label="Actions" data-icon="command"></button>
@@ -31,9 +32,22 @@
     <aside id="sidebar" aria-label="Chat history" hidden>
       <div class="sidebar-head"><strong>History</strong><button id="hide-history" class="icon-button" aria-label="Close history" title="Close history" data-icon="panel"></button></div>
       <label class="search-field"><span data-icon="search"></span><input id="filter" type="search" placeholder="Search chats" aria-label="Search chats" /></label>
+      <div class="history-tools">
+        <button id="history-filter" class="tool-button" data-icon="settings">All chats</button>
+        <button id="new-folder" class="icon-button" title="Create folder" aria-label="Create folder" data-icon="folder"></button>
+      </div>
       <div id="history-list"></div>
     </aside>
-    <main id="main" tabindex="-1" aria-label="Conversation"></main>
+    <section id="conversation" aria-label="Conversation">
+        <div id="chat-search" hidden>
+          <input id="chat-query" type="search" placeholder="Find in conversation" aria-label="Find in conversation" />
+          <span id="match-count" role="status"></span>
+          <button id="match-prev" class="icon-button" title="Previous match" aria-label="Previous match" data-icon="up"></button>
+          <button id="match-next" class="icon-button" title="Next match" aria-label="Next match" data-icon="down"></button>
+          <button id="close-search" class="icon-button" title="Close search" aria-label="Close search" data-icon="close"></button>
+        </div>
+        <main id="main" tabindex="-1" aria-label="Conversation"></main>
+      </section>
   </div>
   <div id="alert" role="alert" hidden></div>
   <footer id="composer">
@@ -60,7 +74,7 @@
     <img id="large-image" alt="" />
   </div>
   <dialog id="voice" aria-labelledby="voice-heading">
-    <strong id="voice-heading">Recording · Superwhisper</strong>
+    <strong id="voice-heading">Superwhisper recording</strong>
     <span>Up to 2 minutes. Your Superwhisper processing settings apply.</span>
     <div><button id="discard-voice">Cancel</button><button id="use-voice" class="primary">Stop and transcribe</button></div>
   </dialog>

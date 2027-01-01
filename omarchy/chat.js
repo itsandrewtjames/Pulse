@@ -21,7 +21,13 @@ const paths = {
   wrap: "M3 5h18M3 10h14a4 4 0 0 1 0 8h-5M15 15l-3 3 3 3M3 15h5",
   settings: "M4 6h16M4 12h16M4 18h16M8 4v4M16 10v4M10 16v4",
   image: "M3 4h18v16H3zM7 15l4-5 4 5 2-3 4 5M8 8h1",
-  pulse: "M3 12h5l3-7 5 14 3-7h2"
+  pulse: "M3 12h5l3-7 5 14 3-7h2",
+  folder: "M3 6h7l2 2h9v12H3z", archive: "M3 4h18v4H3zM5 8v12h14V8M9 12h6",
+  tag: "M3 4h9l9 9-8 8-10-10zM8 8h.1", branch: "M6 3v12a3 3 0 1 0 3 3M6 7a3 3 0 1 0 0-6M18 5a3 3 0 1 0 0 6M18 8c0 7-12 5-12 10",
+  down: "M6 9l6 6 6-6", up: "M6 15l6-6 6 6", note: "M4 3h16v13l-5 5H4zM15 21v-5h5",
+  download: "M12 3v12M7 10l5 5 5-5M4 17v4h16v-4",
+  compare: "M3 6h8v12H3zM13 6h8v12h-8z", more: "M5 12h.1M12 12h.1M19 12h.1",
+  collapse: "M4 8h16M4 16h16M9 11l3 3 3-3"
 };
 function icon(name) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -51,7 +57,19 @@ function btn(parent, label, fn, symbol = "", only = false, cls = "") {
 }
 const post = (action, data = {}) => window.webkit?.messageHandlers?.pulse?.postMessage(JSON.stringify({ action, ...data }));
 const MAX_IMAGES = 4;
-let chats = [], current = null, signed = false, auth = "", deviceCode = "";
+let chats = [], sessionChats = [], current = null, signed = false, auth = "", deviceCode = "";
+let historyFilter = "all", searchMatches = [], searchIndex = 0;
+let branchPicker = null;
+const providers = [["codex", "ChatGPT"], ["ollama", "Ollama"], ["lmstudio", "LM Studio"], ["anthropic", "Anthropic"], ["gemini", "Gemini"]];
+function id() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+function normalizeChat(chat) {
+  chat.id ||= id();
+  chat.updatedAt ||= 0;
+  return chat;
+}
+function allChats() { return [...chats, ...sessionChats]; }
 let preferences = { model: "", provider: "codex", effort: "", deep: false, web: false, historyOpen: false, commands: [], memory: [], memoryEnabled: false };
 let models = [], modelProvider = "codex", providerError = "", useWeb = false;
 let job = null, queue = [], reading = false, mode = "", popup = "", popupItems = [], selected = 0, popupSearch = null;
@@ -62,7 +80,7 @@ let draftSerial = 0;
 const emptyDraft = () => ({ ticket: ++draftSerial, text: "", images: [], contexts: [], paste: false });
 let newDraft = emptyDraft(), draft = newDraft;
 function savePrefs() { post("preferences", { preferences }); }
-function saveChats() { post("save", { chats }); }
+function saveChats() { post("save", { chats: chats.filter((chat) => !chat.temporary) }); }
 function error(message = "") {
   $("alert").hidden = !message;
   $("alert").textContent = message;
@@ -77,12 +95,14 @@ function setMode(next) {
   $("workspace").hidden = next === "compact" || next === "draft";
   post("resize", { mode: next });
 }
-function effectiveModel() { return draft.model || current?.model || preferences.model; }
-function effectiveDeep() { return draft.model ? !!draft.deep : current?.model ? !!current.deep : !!preferences.deep; }
-function effectiveEffort() { return draft.model ? (draft.effort || "") : current?.model ? (current.effort || "") : preferences.effort; }
-function clearModelOverride() {
-  delete draft.model; delete draft.deep; delete draft.effort;
-  if (current) { delete current.model; delete current.deep; delete current.effort; }
+function effectiveProvider() { return draft.provider || current?.provider || preferences.provider; }
+function effectiveModel() { return draft.model ?? current?.model ?? preferences.model; }
+function effectiveDeep() { return draft.deep ?? current?.deep ?? preferences.deep; }
+function effectiveEffort() { return draft.effort ?? current?.effort ?? preferences.effort; }
+function setSelection(provider, model = "", effort = "") {
+  const target = current || draft;
+  Object.assign(target, { provider, model, effort, deep: effort === "high" || effort === "xhigh" });
+  if (current && !current.temporary) saveChats();
 }
 function layout() {
   const history = !!preferences.historyOpen;
@@ -91,13 +111,14 @@ function layout() {
   const expanded = current || popup || queue.length || draft.editIndex !== undefined;
   const attached = draft.images.length || draft.contexts.length || !$("alert").hidden;
   setMode(settingsOpen || history ? "wide" : expanded ? "chat" : attached ? "draft" : "compact");
+  $("search-chat").disabled = !current;
   $("chat-title").textContent = current ? (current.temporary ? "Temporary chat" : current.title) : newTemporary ? "Temporary chat" : "Quick Chat";
   $("private").setAttribute("aria-pressed", String(current ? !!current.temporary : newTemporary));
   $("private").disabled = !!current;
   $("private").title = current?.temporary || newTemporary ? "Temporary chat enabled" : "Temporary chat";
   $("deep").setAttribute("aria-pressed", String(effectiveDeep()));
-  $("web").setAttribute("aria-pressed", String(useWeb && preferences.provider === "codex"));
-  $("web").disabled = preferences.provider !== "codex";
+  $("web").setAttribute("aria-pressed", String(useWeb && effectiveProvider() === "codex"));
+  $("web").disabled = effectiveProvider() !== "codex";
   const model = models.find((item) => item.id === effectiveModel());
   $("model").replaceChildren(icon("model"), document.createTextNode(model?.label || effectiveModel() || "Default"));
   $("model").title = "Choose model";
@@ -110,6 +131,7 @@ function switchChat(chat) {
   if (current) drafts.set(current, draft);
   else newDraft = draft;
   current = chat;
+  closeChatSearch();
   if (preferences.historyOpen && matchMedia("(max-width: 430px)").matches) { preferences.historyOpen = false; savePrefs(); }
   draft = chat ? (drafts.get(chat) || emptyDraft()) : newDraft;
   if (chat) drafts.set(chat, draft);
@@ -132,6 +154,7 @@ function fresh() {
     parkDraft(newDraft, newTemporary);
   } else parkDraft(draft, newTemporary);
   current = null;
+  closeChatSearch();
   newDraft = emptyDraft();
   draft = newDraft;
   newTemporary = false;
@@ -145,8 +168,10 @@ function fresh() {
 }
 function ensureChat(text) {
   if (current) return current;
-  current = { title: (text || draft.images[0]?.name || "New chat").split("\n")[0].slice(0, 80), messages: [], ...(newTemporary ? { temporary: true } : {}), ...(draft.model ? { model: draft.model, effort: draft.effort || "", deep: !!draft.deep } : {}) };
+  current = { id: id(), updatedAt: Date.now(), title: (text || draft.images[0]?.name || "New chat").split("\n")[0].slice(0, 80), messages: [], ...(newTemporary ? { temporary: true } : {}), ...(draft.provider ? { provider: draft.provider, model: draft.model || "", effort: draft.effort || "", deep: !!draft.deep } : {}),
+    ...(draft.preset ? { preset: draft.preset } : {}) };
   drafts.set(current, draft);
+  if (current.temporary) sessionChats.unshift(current);
   newDraft = emptyDraft();
   return current;
 }
@@ -168,56 +193,181 @@ function toggleHistory(open = !preferences.historyOpen) {
   renderHistory();
   if (open) $("filter").focus(); else input.focus();
 }
+function historyFilters() {
+  const folders = [...new Set([...(preferences.folders || []), ...allChats().map((c) => c.folder).filter(Boolean)])].sort();
+  showChoices("History filter", [
+    ...[["all", "All chats"], ["archive", "Archived"], ["temporary", "Temporary chats"]].map(([value, label]) => ({
+      label, icon: value === "archive" ? "archive" : "history", run: () => setHistoryFilter(value)
+    })),
+    ...folders.map((folder) => ({ label: folder, icon: "folder", run: () => setHistoryFilter("folder:" + folder) })),
+    ...[...new Set(allChats().flatMap((c) => c.tags || []))].sort().map((tag) => ({
+      label: "#" + tag, icon: "tag", run: () => setHistoryFilter("tag:" + tag)
+    }))
+  ], {search:true});
+}
+function setHistoryFilter(value) {
+  historyFilter = value;
+  const label = value === "all" ? "All chats" : value === "archive" ? "Archived" : value === "temporary" ? "Temporary" : value.split(":").slice(1).join(":");
+  $("history-filter").replaceChildren(icon("settings"), document.createTextNode(label));
+  closePopup(); renderHistory();
+}
+function createFolder() {
+  const panel = popupShell("Create folder", "folder");
+  const field = el(panel, "input", "", "popover-search");
+  field.placeholder = "Folder name"; field.setAttribute("aria-label", "Folder name"); field.maxLength = 60;
+  const submit = () => {
+    const name = field.value.trim();
+    if (!name) { field.focus(); return; }
+    preferences.folders = [...new Set([...(preferences.folders || []), name])];
+    savePrefs(); setHistoryFilter("folder:" + name);
+  };
+  field.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); submit(); } };
+  btn(panel, "Create folder", submit, "folder", false, "primary"); field.focus();
+}
 function renderHistory() {
   const list = $("history-list");
   list.replaceChildren();
   if (!preferences.historyOpen) return;
   const term = $("filter").value.trim().toLowerCase();
-  const items = chats.filter((c) => !term || [c.title, ...c.messages.map((m) => m.content || "")].some((s) => s.toLowerCase().includes(term)));
-  items.sort((a, b) => Number(!!b.pin) - Number(!!a.pin));
+  const items = allChats().filter((c) => {
+    if (historyFilter === "archive" ? !c.archived : c.archived) return false;
+    if (historyFilter === "temporary" && !c.temporary) return false;
+    if (historyFilter.startsWith("folder:") && c.folder !== historyFilter.slice(7)) return false;
+    if (historyFilter.startsWith("tag:") && !c.tags?.includes(historyFilter.slice(4))) return false;
+    return !term || [c.title, c.folder || "", ...(c.tags || []), ...c.messages.map((m) => m.content || "")].some((s) => s.toLowerCase().includes(term));
+  });
+  items.sort((a, b) => Number(!!b.pin) - Number(!!a.pin) || (b.updatedAt || 0) - (a.updatedAt || 0));
+  const today = new Date(); today.setHours(0,0,0,0);
+  const week = today.getTime() - 6 * 86400000;
   let section = "";
   for (const chat of items) {
-    const next = chat.pin ? "Pinned" : "Recent";
+    const next = chat.pin ? "Pinned" : !chat.updatedAt ? "Earlier" : chat.updatedAt >= today.getTime() ? "Today" : chat.updatedAt >= week ? "Previous 7 days" : "Earlier";
     if (next !== section) { el(list, "div", next, "history-section"); section = next; }
     const row = el(list, "div", "", "row" + (current === chat ? " active" : ""));
     const open = btn(row, chat.title, () => switchChat(chat), "", false, "open-chat");
     open.replaceChildren();
     el(open, "span", chat.title);
-    btn(row, chat.pin ? "Unpin chat" : "Pin chat", () => {
-      chat.pin = !chat.pin; saveChats(); renderHistory();
-    }, "pin", true, "icon-button").setAttribute("aria-pressed", String(!!chat.pin));
-    btn(row, "Chat options", () => historyOptions(row, chat), "edit", true, "icon-button");
+    if (chat.temporary || chat.branchLabel || chat.folder || chat.tags?.length) {
+      const meta = el(open, "small", [chat.temporary ? "Temporary" : "", chat.branchLabel, chat.folder, ...(chat.tags || []).map((t) => "#" + t)].filter(Boolean).join(" "), "chat-meta");
+      meta.title = meta.textContent;
+    }
+    btn(row, "Chat options", () => historyOptions(chat), "more", true, "icon-button");
   }
-  if (!items.length) el(list, "p", term ? "No matching chats." : "No saved chats yet.", "history-empty");
+  if (!items.length) el(list, "p", term ? "No matching chats." : "No chats here yet.", "history-empty");
 }
-function historyOptions(row, chat) {
-  row.replaceChildren();
-  btn(row, "Rename", () => {
-    row.replaceChildren();
-    const field = el(row, "input");
-    field.value = chat.title; field.maxLength = 100;
-    field.setAttribute("aria-label", "Chat title");
-    const submit = () => { chat.title = field.value.trim() || chat.title; saveChats(); renderHistory(); layout(); };
-    field.onkeydown = (e) => { if (e.key === "Enter") submit(); if (e.key === "Escape") { e.stopPropagation(); renderHistory(); } };
-    btn(row, "Save", submit);
-    btn(row, "Cancel", renderHistory);
-    field.focus(); field.select();
-  }, "edit");
-  btn(row, "Delete", () => {
-    row.replaceChildren();
-    el(row, "span", "Delete chat?");
-    btn(row, "Delete", () => {
-      if (job?.chat === chat) { error("Stop this response before deleting the chat."); renderHistory(); return; }
-      queue = queue.filter((q) => q.chat !== chat);
-      chats = chats.filter((c) => c !== chat);
-      parkedDrafts = parkedDrafts.filter((entry) => entry.chat !== chat);
-      renderQueue();
-      if (current === chat) fresh();
-      saveChats(); renderHistory();
-    }, "trash");
-    btn(row, "Cancel", renderHistory);
-  }, "trash");
+function historyOptions(chat) {
+  const persist = () => { if (!chat.temporary) saveChats(); renderHistory(); layout(); };
+  showChoices("Chat options", [
+    { label: "Rename", icon: "edit", run: () => editChatDetails(chat, persist) },
+    { label: chat.pin ? "Unpin chat" : "Pin chat", icon: "pin", run: () => { chat.pin = !chat.pin; closePopup(); persist(); } },
+    { label: "Move to folder or tag", icon: "folder", run: () => editChatDetails(chat, persist, true) },
+    { label: chat.archived ? "Unarchive chat" : "Archive chat", icon: "archive", run: () => { chat.archived = !chat.archived; closePopup(); persist(); } },
+    { label: "Export chat", icon: "download", run: () => exportChat(chat) },
+    { label: "Delete chat", icon: "trash", run: () => {
+      if (job?.chat === chat) { closePopup(); error("Stop this response before deleting the chat."); return; }
+      showChoices("Delete chat?", [{ label: "Delete chat", icon: "trash", run: () => {
+        queue = queue.filter((q) => q.chat !== chat);
+        chats = chats.filter((c) => c !== chat); sessionChats = sessionChats.filter((c) => c !== chat);
+        parkedDrafts = parkedDrafts.filter((entry) => entry.chat !== chat);
+        if (current === chat) fresh();
+        closePopup(); saveChats(); renderHistory(); renderQueue();
+      } }, { label: "Cancel", icon: "close", run: closePopup }]);
+    } }
+  ]);
 }
+function editChatDetails(chat, persist, organize = false) {
+  const panel = popupShell(organize ? "Organize chat" : "Rename chat", "details");
+  function field(label, value, max) {
+    const wrap = el(panel, "label", label, "detail-field");
+    const input = el(wrap, "input"); input.value = value; input.maxLength = max; return input;
+  }
+  const title = organize ? null : field("Chat title", chat.title, 100);
+  const folder = organize ? field("Folder", chat.folder || "", 60) : null;
+  const tags = organize ? field("Tags, separated by commas", (chat.tags || []).join(", "), 240) : null;
+  if (folder) {
+    const list = el(panel, "datalist"); list.id = "folder-options"; folder.setAttribute("list", list.id);
+    for (const name of preferences.folders || []) { const option = el(list, "option"); option.value = name; }
+  }
+  btn(panel, "Save", () => {
+    if (title) chat.title = title.value.trim() || chat.title;
+    if (folder) {
+      chat.folder = folder.value.trim(); chat.tags = [...new Set(tags.value.split(",").map((s) => s.trim()).filter(Boolean))].slice(0, 12);
+      if (chat.folder && !chat.temporary) preferences.folders = [...new Set([...(preferences.folders || []), chat.folder])];
+      if (!chat.temporary) savePrefs();
+    }
+    closePopup(); persist();
+  }, "", false, "primary");
+  (title || folder).focus();
+}
+function exportChat(chat) {
+  const text = ["# " + chat.title, ...chat.messages.map((m) => "## " + (m.role === "user" ? "You" : "Pulse") + "\n\n" + saveMessageText(m))].join("\n\n");
+  closePopup(); post("exportChat", { name: chat.title, text });
+}
+function clearSearchMarks() {
+  for (const mark of main.querySelectorAll("mark.chat-match")) {
+    const parent = mark.parentNode;
+    mark.replaceWith(document.createTextNode(mark.textContent)); parent.normalize();
+  }
+  searchMatches = [];
+}
+function searchConversation(scroll = true) {
+  clearSearchMarks();
+  const term = $("chat-query").value.trim();
+  if (term) {
+    const escaped = term.replace(/[.*+?^$${}()|[\]\\]/g, "\\$&");
+    const pattern = new RegExp(escaped, "gi");
+    for (const content of main.querySelectorAll(".markdown, .user-text")) {
+      const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+      const nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
+      for (const node of nodes) {
+        const value = node.nodeValue; pattern.lastIndex = 0;
+        let match, last = 0; const fragment = document.createDocumentFragment();
+        while ((match = pattern.exec(value))) {
+          fragment.append(document.createTextNode(value.slice(last, match.index)));
+          const mark = el(fragment, "mark", match[0], "chat-match"); searchMatches.push(mark);
+          last = pattern.lastIndex;
+        }
+        if (last) { fragment.append(document.createTextNode(value.slice(last))); node.replaceWith(fragment); }
+      }
+    }
+  }
+  searchIndex = Math.min(searchIndex, Math.max(0, searchMatches.length - 1));
+  showSearchMatch(scroll);
+}
+function showSearchMatch(scroll) {
+  searchMatches.forEach((mark, i) => mark.classList.toggle("current-match", i === searchIndex));
+  $("match-count").textContent = searchMatches.length ? (searchIndex + 1) + " of " + searchMatches.length : $("chat-query").value.trim() ? "No matches" : "";
+  $("match-prev").disabled = $("match-next").disabled = !searchMatches.length;
+  if (scroll && searchMatches[searchIndex]) {
+    const mark = searchMatches[searchIndex];
+    const block = mark.closest(".code-block");
+    if (block?.classList.contains("folded")) block.classList.remove("folded");
+    mark.scrollIntoView({block: "nearest", inline: "nearest"});
+  }
+}
+function moveSearch(step) {
+  if (!searchMatches.length) return;
+  searchIndex = (searchIndex + step + searchMatches.length) % searchMatches.length; showSearchMatch(true);
+}
+function openChatSearch() {
+  if (!current) return;
+  closePopup(); $("chat-search").hidden = false;
+  searchConversation(false); $("chat-query").focus(); $("chat-query").select();
+}
+function closeChatSearch() {
+  $("chat-search").hidden = true; $("chat-query").value = ""; searchIndex = 0; clearSearchMarks();
+}
+$("search-chat").onclick = openChatSearch;
+$("chat-query").oninput = () => { searchIndex = 0; searchConversation(); };
+$("chat-query").onkeydown = (e) => {
+  if (e.key === "Enter") { e.preventDefault(); moveSearch(e.shiftKey ? -1 : 1); }
+  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeChatSearch(); input.focus(); }
+};
+$("match-prev").onclick = () => moveSearch(-1);
+$("match-next").onclick = () => moveSearch(1);
+$("close-search").onclick = () => { closeChatSearch(); input.focus(); };
+$("history-filter").onclick = historyFilters;
+$("new-folder").onclick = createFolder;
 function showImage(image) {
   previewId = image.id;
   $("large-image").alt = image.name || "Image preview";
@@ -299,7 +449,7 @@ document.addEventListener("dragleave", (e) => { if (!e.relatedTarget) composer.c
 document.addEventListener("drop", (e) => {
   e.preventDefault(); composer.classList.remove("dropping"); attach(Array.from(e.dataTransfer.files));
 });
-const wraps = new WeakMap();
+const wraps = new WeakMap(), collapsed = new WeakMap();
 function highlight(code) {
   const source = code.textContent;
   const pattern = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\x60(?:\\.|[^\x60\\])*\x60|\/\/[^\n]*|#[^\n]*|\/\*[\s\S]*?\*\/|\b(?:const|let|var|function|return|if|else|for|while|class|import|from|export|async|await|new|throw|try|catch|def|in|is|not|and|or|as|with|pass|fn|pub|use|impl|struct|match|true|false|null|None|True|False|SELECT|FROM|WHERE|JOIN|INSERT|UPDATE|DELETE)\b|\b\d+(?:\.\d+)?\b)/g;
@@ -326,21 +476,22 @@ function markdown(text, message) {
     if (!/^https:\/\//i.test(href)) link.replaceWith(document.createTextNode(link.textContent));
     else { link.removeAttribute("title"); link.setAttribute("rel", "noreferrer"); }
   }
-  const wrapped = wraps.get(message) || new Set();
+  const wrapped = wraps.get(message) || new Set(), folded = collapsed.get(message) || new Set();
   root.querySelectorAll("pre").forEach((pre, index) => {
     const code = pre.querySelector("code");
     const language = code?.className.match(/(?:^|\s)language-([\w+-]+)/)?.[1] || "Code";
     if (code) highlight(code);
-    const box = el(null, "div", "", "code-block" + (wrapped.has(index) ? " wrap" : ""));
+    const box = el(null, "div", "", "code-block" + (wrapped.has(index) ? " wrap" : "") + (folded.has(index) ? " folded" : ""));
     box.dataset.index = String(index);
     pre.replaceWith(box);
     const head = el(box, "div", "", "code-head");
     el(head, "span", language);
     const controls = el(head, "div");
-    for (const [label, action, symbol] of [["Wrap", "wrap", "wrap"], ["Copy code", "code-copy", "copy"]]) {
+    for (const [label, action, symbol] of [[folded.has(index) ? "Expand code" : "Collapse code", "collapse", "collapse"], ["Wrap", "wrap", "wrap"], ["Save snippet", "code-save", "note"], ["Copy code", "code-copy", "copy"]]) {
       const b = btn(controls, label, null, symbol);
       b.dataset.action = action;
       if (action === "wrap") b.setAttribute("aria-pressed", String(wrapped.has(index)));
+      if (action === "collapse") b.setAttribute("aria-expanded", String(!folded.has(index)));
     }
     box.append(pre);
   });
@@ -376,6 +527,7 @@ function addMessage(message, index, streaming = false) {
   const head = el(article, "div", "", "message-head");
   head.append(icon(message.role === "assistant" ? "pulse" : "user"));
   el(head, "span", message.role === "assistant" ? "Pulse" : "You");
+  if (message.role === "assistant" && message.model) el(head, "small", message.model, "message-model");
   if (message.role === "assistant") {
     article.append(markdown(message.content, message));
   } else {
@@ -400,11 +552,24 @@ function addMessage(message, index, streaming = false) {
     if (message.content) add("Copy", "copy", "copy");
     if (message.role === "assistant") {
       if (message.content) add("Paste answer", "paste", "paste");
-      add("Retry", "retry", "retry");
+      add("Regenerate", "retry", "retry");
+      add("Regenerate with model", "retry-model", "model");
+      if (!current?.temporary) {
+        add("Save note", "note", "note");
+        add("Save snippet", "snippet", "note");
+      }
+      if (hasComparisons(index)) add("Compare", "compare", "compare");
     } else add("Edit", "edit", "edit");
     if (message.role === "user" && index === current?.messages.length - 1) add("Retry", "retry", "retry");
   }
   return article;
+}
+function hasComparisons(index) {
+  if (!current || index < 1) return false;
+  const root = current.branchAt === index && current.parentId ? current.parentId : current.id;
+  const prompt = current.messages[index - 1]?.content;
+  return allChats().filter((c) => (c.id === root || (c.parentId === root && c.branchAt === index)) &&
+    c.messages[index - 1]?.content === prompt && c.messages[index]?.role === "assistant").length > 1;
 }
 function renderConversation() {
   main.replaceChildren();
@@ -418,12 +583,15 @@ function renderConversation() {
     }
   }
   scrollBottom();
+  if (!$("chat-search").hidden) searchConversation(false);
 }
 function updateStream() {
   if (!job || current !== job.chat || !job.article) return;
   const follow = isAtBottom();
   job.article.querySelector('[role="status"]')?.remove();
+  clearSearchMarks();
   updateMarkdown(job.article.querySelector(".markdown"), job.message);
+  if (!$("chat-search").hidden) searchConversation(false);
   if (follow) scrollBottom();
 }
 function stream(delta) {
@@ -454,17 +622,20 @@ function sendRequest(chat, options) {
   post("ask", { messages, ...options, temporary: !!chat.temporary, memory: !!preferences.memoryEnabled && !chat.temporary });
 }
 function requestOptions() {
-  return { provider: preferences.provider, model: effectiveModel(), effort: effectiveEffort(), deep: effectiveDeep(), web: useWeb && preferences.provider === "codex" };
+  const preset = draft.preset || current?.preset;
+  return { provider: effectiveProvider(), model: effectiveModel(), effort: effectiveEffort(), deep: effectiveDeep(),
+    web: useWeb && effectiveProvider() === "codex", ...(preset?.instructions ? { instructions: preset.instructions } : {}) };
 }
 function startRequest(item) {
   const { chat, message, index, options } = item;
   if (index !== undefined) chat.messages = chat.messages.slice(0, index);
   if (message) chat.messages.push(message);
   if (!chat.temporary) {
+    chat.updatedAt = Date.now();
     chats = [chat, ...chats.filter((c) => c !== chat)];
     saveChats();
   }
-  job = { chat, message: { role: "assistant", content: "" }, options };
+  job = { chat, message: { role: "assistant", content: "", model: options.model || "", provider: options.provider }, options };
   error();
   if (current === chat) renderConversation();
   renderHistory(); layout(); renderQueue();
@@ -485,6 +656,7 @@ function finishRequest(data) {
   const offerPaste = done.chat.messages.at(-1)?.paste && data.reply;
   if (done.message.content) done.chat.messages.push(done.message);
   if (!done.chat.temporary) saveChats();
+  if (data.reply && preferences.notifyCompleted) post("completed", { temporary: !!done.chat.temporary });
   job = null;
   if (current === done.chat && done.article?.isConnected) {
     if (done.message.content) {
@@ -507,19 +679,14 @@ function submit(confirmed = false) {
   if (auth) { openAccount(); return; }
   const text = draft.text.trim();
   if (!text && !draft.images.length && !draft.contexts.length) return;
-  if (preferences.provider === "codex" && !signed) { openAccount(); return; }
-  if (!confirmed && draft.editIndex !== undefined && draft.editIndex < current.messages.length - 1) {
-    showChoices("Save edited message", [
-      { label: "Replace later turns", icon: "edit", run: () => { closePopup(); submit(true); } },
-      { label: "Cancel", icon: "close", run: closePopup }
-    ]);
-    return;
-  }
-  const chat = ensureChat(text);
-  const message = { role: "user", content: text, ...(draft.images.length ? { images: [...draft.images] } : {}), ...(draft.contexts.length ? { contexts: [...draft.contexts] } : {}), ...(draft.paste ? { paste: true } : {}) };
+  if (effectiveProvider() === "codex" && !signed) { openAccount(); return; }
+  const source = current;
   const index = draft.editIndex;
-  const item = { chat, message, options: requestOptions(), ...(index === undefined ? {} : { index }) };
-  if (index !== undefined && job?.chat === chat) { error("Wait for this response before editing the chat."); return; }
+  if (index !== undefined && job?.chat === source) { error("Wait for this response before editing the chat."); return; }
+  const options = requestOptions();
+  const chat = index === undefined ? ensureChat(text) : createBranch(source, index, "Edited message");
+  const message = { role: "user", content: text, ...(draft.images.length ? { images: [...draft.images] } : {}), ...(draft.contexts.length ? { contexts: [...draft.contexts] } : {}), ...(draft.paste ? { paste: true } : {}) };
+  const item = { chat, message, options };
   useWeb = false;
   draft = emptyDraft();
   drafts.set(chat, draft);
@@ -549,14 +716,126 @@ function editMessage(index) {
   drafts.set(current, draft);
   syncDraft(); input.focus();
 }
-function retryMessage(index) {
+function createBranch(source, index, label) {
+  normalizeChat(source);
+  const parentId = label !== "Edited message" && source.branchAt === index && source.parentId ? source.parentId : source.id;
+  const chat = { id: id(), parentId, branchAt: index, branchLabel: label,
+    title: source.title, updatedAt: Date.now(), messages: source.messages.slice(0, index),
+    ...(source.temporary ? { temporary: true } : {}),
+    ...(source.folder ? { folder: source.folder } : {}),
+    ...(source.tags ? { tags: [...source.tags] } : {}),
+    ...(source.preset ? { preset: source.preset } : {}),
+    ...(source.provider ? { provider: source.provider, model: source.model || "", effort: source.effort || "", deep: !!source.deep } : {}) };
+  drafts.set(source, draft.editIndex !== undefined ? emptyDraft() : { ...draft, ticket: ++draftSerial });
+  current = chat;
+  if (chat.temporary) sessionChats.unshift(chat);
+  drafts.set(chat, draft);
+  closeChatSearch();
+  return chat;
+}
+function retryMessage(index, selection = null) {
   if (!current || job?.chat === current) return;
-  const userIndex = current.messages[index].role === "user" ? index : index - 1;
+  const source = current;
+  const userIndex = source.messages[index].role === "user" ? index : index - 1;
   if (userIndex < 0) return;
-  const run = () => { closePopup(); enqueue({ chat: current, index: userIndex + 1, options: requestOptions() }); useWeb = false; layout(); };
-  if (userIndex + 1 < current.messages.length - 1) {
-    showChoices("Retry response", [{ label: "Replace later turns", icon: "retry", run }, { label: "Cancel", icon: "close", run: closePopup }]);
-  } else run();
+  const options = { ...requestOptions(), ...(selection || {}) };
+  if (options.provider === "codex" && !signed) { openAccount(); return; }
+  const chat = createBranch(source, userIndex + 1, selection ? "Different model" : "Regenerated");
+  draft = emptyDraft(); drafts.set(chat, draft); syncDraft();
+  Object.assign(chat, { provider: options.provider, model: options.model || "", effort: options.effort || "", deep: !!options.deep });
+  closePopup(); useWeb = false;
+  enqueue({ chat, options });
+  layout();
+}
+function regenerateMenu(index) {
+  branchPicker = { index, provider: effectiveProvider(), models: [], loading: true };
+  renderRegenerateMenu();
+  post("models", { provider: branchPicker.provider });
+}
+function renderRegenerateMenu() {
+  if (!branchPicker) return;
+  const picker = branchPicker;
+  const panel = popupShell("Regenerate with model", "regenerate");
+  const list = el(panel, "div", "", "popover-list");
+  el(list, "div", "Provider", "popover-label");
+  for (const [provider, label] of providers) {
+    const b = btn(list, label, () => {
+      picker.provider = provider; picker.models = []; picker.loading = true; picker.error = "";
+      renderRegenerateMenu(); post("models", { provider });
+    });
+    b.setAttribute("aria-pressed", String(provider === picker.provider));
+  }
+  el(list, "div", "Model", "popover-label");
+  if (picker.loading) el(list, "p", "Loading models…", "empty-note");
+  if (picker.error) el(list, "p", picker.error, "empty-note");
+  const run = (model, effort = "") => {
+    const selection = { provider: picker.provider, model, effort, deep: effort === "high" || effort === "xhigh",
+      web: useWeb && picker.provider === "codex" };
+    branchPicker = null; retryMessage(picker.index, selection);
+  };
+  btn(list, "Default model", () => run(""));
+  for (const model of picker.models) btn(list, model.label || model.id, () => run(model.id, model.defaultEffort || ""), "model");
+}
+function compareResponses(index) {
+  const source = current;
+  const userIndex = index - 1;
+  const root = source.branchAt === index && source.parentId ? source.parentId : source.id;
+  const prompt = source.messages[userIndex]?.content;
+  const candidates = allChats().filter((c) => c.id === root || (c.parentId === root && c.branchAt === index))
+    .filter((c) => c.messages[userIndex]?.content === prompt && c.messages[index]?.role === "assistant");
+  if (!candidates.includes(source)) candidates.unshift(source);
+  const panel = popupShell("Compare responses", "compare");
+  const columns = el(panel, "div", "", "compare-columns");
+  for (const chat of candidates) {
+    const column = el(columns, "section", "", "compare-column");
+    const answer = chat.messages[index];
+    el(column, "strong", answer.model || answer.provider || chat.branchLabel || "Original");
+    column.append(markdown(answer.content, answer));
+    if (chat !== source) btn(column, "Open branch", () => switchChat(chat), "branch");
+  }
+}
+function saveSnippet(text, name = "Snippet") {
+  if (current?.temporary) return error("Temporary chats cannot be saved as snippets.");
+  const panel = popupShell("Save snippet", "snippet");
+  const field = el(panel, "input", "", "popover-search");
+  field.value = name; field.maxLength = 60; field.setAttribute("aria-label", "Snippet name");
+  const preview = el(panel, "textarea", "", "context-preview"); preview.value = text; preview.readOnly = true;
+  preview.setAttribute("aria-label", "Snippet text");
+  btn(panel, "Save snippet", () => {
+    if (!field.value.trim()) { field.focus(); return; }
+    const snippets = [...(preferences.snippets || []), { name: field.value.trim(), text }];
+    if (JSON.stringify({ ...preferences, snippets }).length > 480000) {
+      const warning = panel.querySelector("[role=alert]") || el(panel, "p", "", "empty-note");
+      warning.setAttribute("role", "alert"); warning.textContent = "Storage is full. Remove a saved snippet in settings."; return;
+    }
+    preferences.snippets = snippets;
+    savePrefs(); closePopup(); input.focus();
+  }, "note", false, "primary");
+  field.focus(); field.select();
+}
+function useSnippet() {
+  showChoices("Insert snippet", (preferences.snippets || []).map((snippet) => ({
+    label: snippet.name, icon: "note", run: () => {
+      input.setRangeText(snippet.text, input.selectionStart, input.selectionEnd, "end");
+      draft.text = input.value; closePopup(); resizeInput(); input.focus();
+    }
+  })), { search: true });
+}
+function presetMenu() {
+  showChoices("Chat presets", [
+    { label: "No preset", icon: "close", run: () => { setPreset(null); closePopup(); input.focus(); } },
+    ...(preferences.presets || []).map((preset) => ({ label: preset.name, icon: "note", hint: preset.model || "", run: () => {
+      setPreset(preset); closePopup(); input.focus();
+    }})),
+    { label: "Manage presets", icon: "settings", run: openSettings }
+  ], {search:true});
+}
+function setPreset(preset) {
+  const target = current || draft;
+  if (preset) target.preset = { ...preset }; else delete target.preset;
+  if (preset?.provider || preset?.model) setSelection(preset.provider || effectiveProvider(), preset.model || "");
+  if (current && !current.temporary) saveChats();
+  layout();
 }
 main.addEventListener("click", (e) => {
   const link = e.target.closest("a");
@@ -576,6 +855,28 @@ main.addEventListener("click", (e) => {
       editMessage(index); break;
     case "retry":
       retryMessage(index); break;
+    case "retry-model":
+      regenerateMenu(index); break;
+    case "compare":
+      compareResponses(index); break;
+    case "note":
+      if (!current.temporary) post("saveNote", { name: current.title, text: message.content, kind: "note" });
+      break;
+    case "snippet":
+      saveSnippet(message.content, current.title); break;
+    case "code-save": {
+      const block = b.closest(".code-block");
+      saveSnippet(block.querySelector("pre").textContent, "Code snippet"); break;
+    }
+    case "collapse": {
+      const block = b.closest(".code-block"), id = Number(block.dataset.index);
+      const set = collapsed.get(message) || new Set();
+      if (set.has(id)) set.delete(id); else set.add(id);
+      collapsed.set(message, set); block.classList.toggle("folded", set.has(id));
+      b.setAttribute("aria-expanded", String(!set.has(id)));
+      const label = set.has(id) ? "Expand code" : "Collapse code";
+      b.title = label; b.setAttribute("aria-label", label); break;
+    }
     case "code-copy": {
       const block = b.closest(".code-block");
       post("copy", { text: block.querySelector("pre").textContent }); b.lastChild.textContent = "Copied"; break;
@@ -592,6 +893,7 @@ main.addEventListener("click", (e) => {
 });
 function closePopup() {
   if (!popup) return;
+  branchPicker = null;
   popup = ""; popupItems = []; popupSearch = null;
   $("popover").hidden = true;
   $("popover").replaceChildren();
@@ -692,6 +994,8 @@ function quickCommands() {
     { label: "Add context", icon: "context", hint: "/context", run: contextMenu },
     { label: "Choose model", icon: "model", hint: "/model", run: modelMenu },
     { label: "Settings", icon: "settings", hint: "/settings", run: openSettings },
+    { label: "Chat presets", icon: "note", hint: "/preset", run: presetMenu },
+    { label: "Insert snippet", icon: "note", hint: "/snippet", run: useSnippet },
     { label: "Temporary chat", icon: "private", hint: "/temporary", run: () => {
       if (current) fresh();
       newTemporary = true; closePopup(); layout(); input.focus();
@@ -716,6 +1020,17 @@ function actionItems() {
     ...(lastAnswer() ? [{label:"Paste last answer",icon:"paste",hint:"Ctrl+Shift+Enter",run:()=>confirmPaste(lastAnswer())}] : []),
     { label: "New chat", icon: "plus", hint: "Ctrl+N", run: fresh },
     { label: "Search history", icon: "history", run: () => toggleHistory(true) },
+    ...(current ? [
+      { label: "Find in conversation", icon: "search", hint: "Ctrl+F", run: openChatSearch },
+      { label: "Export chat", icon: "download", run: () => exportChat(current) }
+    ] : []),
+    { label: "Chat presets", icon: "note", run: presetMenu },
+    { label: "Insert snippet", icon: "note", run: useSnippet },
+    { label: "Pulse Tools", icon: "command", run: () => { closePopup(); post("suite", { route: "home" }); } },
+    { label: "AI tools", icon: "command", run: () => { closePopup(); post("suite", { route: "ai" }); } },
+    { label: "Pop out chat", icon: "panel", run: () => { closePopup(); post("popout"); } },
+    { label: "Documents", icon: "note", run: () => { closePopup(); post("documents"); } },
+    ...(lastAnswer() ? [{ label: "Speak answer", icon: "think", run: () => { closePopup(); post("speak", { text: lastAnswer() }); } }] : []),
     { label: "Add context", icon: "context", run: contextMenu },
     { label: "Attach images", icon: "attach", hint: "Ctrl+O", run: () => { closePopup(); $("picker").click(); } },
     { label: "Choose model", icon: "model", run: modelMenu },
@@ -752,48 +1067,42 @@ function inlineSuggestions() {
   }}));
   showChoices(match[1] === "@" ? "Add context" : "Commands", wrapped, { kind: "inline" });
 }
+const modelCache = new Map();
 function modelMenu() {
   const panel = popupShell("Model", "model");
   const list = el(panel, "div", "", "popover-list");
+  const active = effectiveProvider();
   el(list, "div", "Provider", "popover-label");
-  for (const [id, label] of [["codex", "ChatGPT"], ["ollama", "Ollama"], ["lmstudio", "LM Studio"]]) {
+  for (const [id, label] of providers) {
     const b = btn(list, label, () => {
-      if (preferences.provider === id) return;
-      preferences.provider = id; preferences.model = ""; preferences.effort = ""; clearModelOverride();
-      if (id !== "codex") useWeb = false;
-      models = []; modelProvider = id; providerError = "";
-      savePrefs(); post("models", { provider: id }); modelMenu();
+      if (active === id) return;
+      setSelection(id); useWeb = false;
+      models = modelCache.get(id) || []; modelProvider = id; providerError = "";
+      post("models", { provider: id }); modelMenu(); layout();
     });
-    b.setAttribute("aria-pressed", String(preferences.provider === id));
+    b.setAttribute("aria-pressed", String(active === id));
   }
   el(list, "div", "Available models", "popover-label");
-  if (providerError) el(list, "p", providerError, "empty-note");
-  else if (!models.length) el(list, "p", "No models available.", "empty-note");
-  const useDefault = btn(list, "Default model", () => {
-    preferences.model = ""; preferences.effort = ""; clearModelOverride(); savePrefs(); closePopup(); input.focus();
-  });
-  useDefault.setAttribute("aria-pressed", String(!effectiveModel()));
-  for (const model of models) {
-    const b = btn(list, model.label || model.id, () => {
-      preferences.model = model.id; preferences.effort = model.defaultEffort || ""; clearModelOverride();
-      savePrefs(); closePopup(); layout(); input.focus();
-    });
-    b.setAttribute("aria-pressed", String(effectiveModel() === model.id));
+  const available = modelCache.get(active) || (modelProvider === active ? models : []);
+  if (providerError && modelProvider === active) el(list, "p", providerError, "empty-note");
+  else if (!available.length) el(list, "p", "No models available.", "empty-note");
+  const select = (model, effort = "") => {
+    setSelection(active, model, effort); closePopup(); layout(); input.focus();
+  };
+  btn(list, "Default model", () => select("")).setAttribute("aria-pressed", String(!effectiveModel()));
+  for (const model of available) {
+    btn(list, model.label || model.id, () => select(model.id, model.defaultEffort || ""))
+      .setAttribute("aria-pressed", String(effectiveModel() === model.id));
   }
-  const chosen = models.find((m) => m.id === effectiveModel());
+  const chosen = available.find((m) => m.id === effectiveModel());
   if (chosen?.efforts?.length) {
     el(list, "div", "Reasoning effort", "popover-label");
     for (const effort of chosen.efforts) {
-      const b = btn(list, effort, () => {
-        if (draft.model) { draft.effort = effort; draft.deep = effort === "high" || effort === "xhigh"; }
-        else if (current?.model) { current.effort = effort; current.deep = effort === "high" || effort === "xhigh"; if (!current.temporary) saveChats(); }
-        else { preferences.effort = effort; preferences.deep = effort === "high" || effort === "xhigh"; }
-        savePrefs(); closePopup(); layout(); input.focus();
-      });
-      b.setAttribute("aria-pressed", String(effectiveEffort() === effort));
+      btn(list, effort, () => select(effectiveModel(), effort))
+        .setAttribute("aria-pressed", String(effectiveEffort() === effort));
     }
   }
-  btn(list, "Refresh models", () => post("models", { provider: preferences.provider }), "retry");
+  btn(list, "Refresh models", () => post("models", { provider: active }), "retry");
 }
 function openSettings() {
   closePopup();
@@ -833,18 +1142,21 @@ $("actions").onclick = actionsMenu;
 $("account").onclick = openAccount;
 $("close").onclick = () => post("hide");
 $("context").onclick = contextMenu;
-$("model").onclick = modelMenu;
+$("model").onclick = () => {
+  modelMenu();
+  if (!modelCache.has(effectiveProvider())) post("models", { provider: effectiveProvider() });
+};
 $("deep").onclick = () => {
   const deep = !effectiveDeep();
-  const chosen = models.find((m) => m.id === effectiveModel());
+  const chosen = (modelCache.get(effectiveProvider()) || models).find((m) => m.id === effectiveModel());
   const effort = deep && chosen?.efforts?.includes("high") ? "high" : "";
-  if (draft.model) { draft.deep = deep; draft.effort = effort; }
-  else if (current?.model) { current.deep = deep; current.effort = effort; if (!current.temporary) saveChats(); }
-  else { preferences.deep = deep; preferences.effort = effort; savePrefs(); }
+  setSelection(effectiveProvider(), effectiveModel(), effort);
+  const target = current || draft; target.deep = deep;
+  if (current && !current.temporary) saveChats();
   layout(); input.focus();
 };
 $("web").onclick = () => {
-  if (preferences.provider !== "codex") return;
+  if (effectiveProvider() !== "codex") return;
   useWeb = !useWeb; layout(); input.focus();
 };
 $("private").onclick = () => {
@@ -878,7 +1190,8 @@ document.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault(); e.stopPropagation();
       selected = (selected + (e.key === "ArrowDown" ? 1 : -1) + popupItems.length) % popupItems.length;
-      markChoice(); popupItems[selected].scrollIntoView({ block: "nearest" }); return;
+      markChoice(); popupItems[selected].scrollIntoView({ block: "nearest" });
+      if (popupItems.includes(e.target)) popupItems[selected].focus(); return;
     }
     if (e.key === "Enter" && (e.target === input || e.target === popupSearch)) {
       e.preventDefault(); e.stopPropagation(); popupItems[selected]?.click(); return;
@@ -901,25 +1214,40 @@ document.addEventListener("keydown", (e) => {
   if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "v") {
     e.preventDefault(); requestContext("selection"); return;
   }
+  if (e.ctrlKey && !e.altKey && e.key.toLowerCase() === "f") {
+    e.preventDefault(); if (current) openChatSearch(); else toggleHistory(true); return;
+  }
+  if (e.key === "Escape" && !$("chat-search").hidden) { e.preventDefault(); closeChatSearch(); input.focus(); return; }
   if (e.key === "Escape") { e.preventDefault(); post("hide"); return; }
   if (e.target === input && e.key === "Enter" && !e.shiftKey && !e.isComposing) {
     e.preventDefault(); submit();
   }
 }, true);
 function receive(data) {
+  if ("popped" in data) document.body.classList.toggle("popped", !!data.popped);
   if (data.theme) {
     for (const [key, value] of Object.entries(data.theme)) document.documentElement.style.setProperty("--" + key, value);
   }
   if (data.preferences) {
     preferences = { ...preferences, ...data.preferences };
     useWeb = false;
-    if (!["codex", "ollama", "lmstudio"].includes(preferences.provider)) preferences.provider = "codex";
+    if (!providers.some(([id]) => id === preferences.provider)) preferences.provider = "codex";
   }
-  if (data.chats) { chats = data.chats; input.focus(); }
+  if (data.chats) { chats = data.chats.filter((c) => !c.temporary).map(normalizeChat); input.focus(); }
   if (data.capabilities) capabilities = data.capabilities;
+  if (data.resumeId !== undefined) {
+    const key = String(data.resumeId);
+    const chat = key.startsWith("old-index:") ? chats[Number(key.slice(10))] : chats.find((c) => c.id === key);
+    if (chat) switchChat(chat); else error("That chat is no longer available.");
+  }
   if (data.models) {
     const provider = data.provider || "codex";
-    if (provider === preferences.provider) {
+    modelCache.set(provider, data.models);
+    if (branchPicker && popup === "regenerate" && provider === branchPicker.provider) {
+      branchPicker.models = data.models; branchPicker.error = data.providerError || ""; branchPicker.loading = false;
+      renderRegenerateMenu();
+    }
+    if (provider === effectiveProvider()) {
       models = data.models; modelProvider = provider; providerError = data.providerError || "";
       if (popup === "model") modelMenu();
     }
@@ -996,8 +1324,8 @@ function receive(data) {
     signed = data.signed; auth = ""; deviceCode = "";
     if (popup === "account") closePopup();
     error();
-    if (preferences.provider !== "codex" && modelProvider !== preferences.provider)
-      post("models", { provider: preferences.provider });
+    if (effectiveProvider() !== "codex" && modelProvider !== effectiveProvider())
+      post("models", { provider: effectiveProvider() });
     if (signed && !settingsOpen && !popup) input.focus();
   }
   if (data.focus) input.focus();
