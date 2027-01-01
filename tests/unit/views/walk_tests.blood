@@ -107,7 +107,7 @@ test "a very full folder says how many it leaves out" {
 }
 
 test "a folder that shows nothing says why" {
-    for c in [("+\n", "Empty"), ("+\nf.a\nd.b\n", "Only hidden files"), ("-\n", "Bloodcast can’t look into it"), ("+\nfa\n", "ann")] {
+    for c in [("+\n", "Empty"), ("+\nf.a\nd.b\n", "Only hidden files"), ("-\n", "Pulse can’t look into it"), ("+\nfa\n", "ann")] {
         let s = State { home: "/home/ann", query: "~/x/" }
         s.look.here = "/home/ann/x"
         at_folder(mut s, "/home/ann/x", c.0)
@@ -178,7 +178,7 @@ test "what was downloaded last is on top" {
     left_folder(mut s, "/home/ann/dl/new.zip")
     rebuild(mut s)
     assert walk_titles(s) == "photos|old.pdf"
-    for (told, note) in [("+\n", "Empty"), ("-\n", "Bloodcast can’t look into it"), ("+\nf5\ta.part\n", "Empty")] {
+    for (told, note) in [("+\n", "Empty"), ("-\n", "Pulse can’t look into it"), ("+\nf5\ta.part\n", "Empty")] {
         take_folder(mut s, told)
         rebuild(mut s)
         assert walk_titles(s) == "dl" && s.results[0].note == note

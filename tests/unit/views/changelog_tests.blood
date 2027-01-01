@@ -82,7 +82,7 @@ test "the palette shows the notes of a version, and what is there stays when Git
     let shipped = "## 0.2.0\n\nHello.\n\n### Look\n\n- **Move it.** Drag it\n\n## 0.1.3\n\n- Two"
     let s = reading(shipped)
     assert is_reading(s) && is_inside(s) && s.results.len() == 0u64 && filter_name(s) == "0.2.0" && filters_now(s).len() == 2u64
-    assert laid(s) == "0.2.0\nThe version you have\nHello.\nLook\nMove it\nDrag it\nThese notes came with Bloodcast"
+    assert laid(s) == "0.2.0\nThe version you have\nHello.\nLook\nMove it\nDrag it\nThese notes came with Pulse"
     assert s.log.page.parts.len() == 1u64 && s.log.page.parts[0].0 == "Look"
     assert time_for_log(s, 1000)
     s.log.asking = true

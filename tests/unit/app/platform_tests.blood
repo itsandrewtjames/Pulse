@@ -18,9 +18,9 @@ test "a global shortcut names the keys of its system" {
 
 test "the user's files are where each system keeps them" {
     assert Os.Mac.own_dir("/Users/you", "/elsewhere") == "/Users/you/.bloodcast" && Os.Mac.own_dir("", "") == ""
-    assert Os.Linux.own_dir("/home/you", "") == "/home/you/.config/bloodcast"
-    assert Os.Linux.own_dir("/home/you", "/home/you/cfg") == "/home/you/cfg/bloodcast"
-    assert Os.Linux.own_dir("/home/you", "cfg") == "/home/you/.config/bloodcast" && Os.Linux.own_dir("", "") == ""
+    assert Os.Linux.own_dir("/home/you", "") == "/home/you/.config/pulse-launcher"
+    assert Os.Linux.own_dir("/home/you", "/home/you/cfg") == "/home/you/cfg/pulse-launcher"
+    assert Os.Linux.own_dir("/home/you", "cfg") == "/home/you/.config/pulse-launcher" && Os.Linux.own_dir("", "") == ""
 }
 
 test "the files to start with name this system's things" {
@@ -30,8 +30,8 @@ test "the files to start with name this system's things" {
     for word in ["Mac", "cmd", "Cmd", "menu bar", "Keychain"] { assert !first.contains(word) }
     let bad: Vec<str> = []
     assert parse_prefs(first, mut bad).hotkey == "alt+space" && bad.len() == 0u64
-    let commands = parse_commands(default_commands(.Linux, "~/.config/bloodcast"), mut [])
-    assert commands.len() == 4u64 && commands[3u64].kind == "app" && commands[3u64].value == "~/.config/bloodcast"
+    let commands = parse_commands(default_commands(.Linux, "~/.config/pulse-launcher"), mut [])
+    assert commands.len() == 4u64 && commands[3u64].kind == "app" && commands[3u64].value == "~/.config/pulse-launcher"
 }
 
 test "what VoiceOver is told waits for the picture and is not lost" {

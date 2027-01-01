@@ -34,12 +34,12 @@ test "every example is understood" {
 test "examples can be looked through, and one is tried" {
     let s = well_equipped(.Mac)
     update(mut s, .SetQuery("?"))
-    assert s.results[0].title == "What You Can Type" && s.results[1].title == "Bloodcast Guide"
+    assert s.results[0].title == "What You Can Type" && s.results[1].title == "Pulse Guide"
     update(mut s, .SetQuery("help"))
     assert s.results[0].title == "What You Can Type"
     update(mut s, .ActivateSelected)
     assert s.mode is .Examples && s.query == "" && s.results[0].section == "Answers" && primary_label(s, s.results[0]) == "Try"
-    assert s.results[s.results.len() - 2u64].title == "What’s New in 0.2.0" && s.results[s.results.len() - 1u64].title == "Bloodcast Guide"
+    assert s.results[s.results.len() - 2u64].title == "What’s New in 0.2.0" && s.results[s.results.len() - 1u64].title == "Pulse Guide"
     update(mut s, .SetQuery("remind"))
     assert s.results[0].title == "remind me at 5pm to call mom" && s.results[0].section == "Results" && s.results.len() == 3u64
     update(mut s, .SetQuery("time"))
@@ -74,9 +74,9 @@ test "examples leave out what this computer cannot do" {
     let titles = [r.title.clone() for r in s.results]
     assert !titles.contains("left half") && !titles.contains("latest downloads") && !titles.any(|t| t.starts_with("quit ") || t.starts_with("What’s"))
     assert titles.contains("10 km to mi")
-    assert titles.contains("Bloodcast Guide")
+    assert titles.contains("Pulse Guide")
     update(mut s, .SetQuery("xqzw"))
-    assert s.results.len() == 1u64 && s.results[0].title == "Bloodcast Guide"
+    assert s.results.len() == 1u64 && s.results[0].title == "Pulse Guide"
 }
 
 test "whoever is new sees them among the suggestions" {
