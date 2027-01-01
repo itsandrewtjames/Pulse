@@ -632,7 +632,7 @@ static void lay_shade(Window *w, float alpha) {
 uint64_t HOST(set_glass)(uint64_t handle, const GlassKnobs *knobs, uint64_t len) {
     Window *w = window_of(handle);
     if (!w || !len) return 0;
-    w->look.panel_radius = 0;
+    w->look.panel_radius = (w->kind & WINDOW_KIND_MASK) == WINDOW_PANEL ? 15.0f : 0.0f;
     w->look.clear = knobs->style == 1;
     w->look.backdrop = false;
     if ((w->kind & WINDOW_KIND_MASK) != WINDOW_PANEL) {

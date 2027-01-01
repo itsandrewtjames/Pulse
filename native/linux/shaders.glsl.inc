@@ -658,7 +658,7 @@ void main() {
 #else
 uniform vec4 u_at;    // where the frame lies in the picture behind it, and pixels of that per pixel; 0 without one
 uniform sampler2D u_near; // the last frame of another look
-uniform vec4 u_wide;  // how much is left of that
+uniform vec4 u_wide;  // how much is left of that, and the panel's edge color in sRGB
 void main() {
     vec2 px = v_px - u_part.z, box = u_part.xy * 0.5 / PX, p = px / PX - box;
     bool square = u_part.w < 0.0;
@@ -669,6 +669,10 @@ void main() {
         ivec2 at = clamp(ivec2(px), ivec2(0), ivec2(u_part.xy) - 1);
         c = texelFetch(u_from, at, 0);
         if (u_wide.x > 0.0) c = mix(c, texelFetch(u_near, at, 0), u_wide.x);
+        if (u_part.w > 0.0) {
+            float inside = clamp(0.5 - (d + 1.0) / (2.0 * SOFT), 0.0, 1.0);
+            c.rgb = mix(c.rgb, u_wide.yzw * c.a, clamp((cov - inside) / cov, 0.0, 1.0));
+        }
     }
     float shade = 0.0;
     if (cov < 1.0 && u_part.z > 0.0) {

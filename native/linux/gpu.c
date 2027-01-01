@@ -836,18 +836,7 @@ static void drop_pane(BloodcastGpu *g) { drop_soft(&g->pane); }
 
 static void draw_under(BloodcastGpu *g) {
     if (!picture(&g->under, g->scene.w, g->scene.h, GL_RGBA8)) return;
-    // Draw outside the scrolling content's fade mask.
-    if (!g->look.settings) {
-        unsigned edge = bloodcast_palette(3);
-        int inset = (int)lroundf(2 * g->on.scale);
-        draw_into(&g->under);
-        p_glClearColor((edge >> 16) / 255.f, ((edge >> 8) & 255) / 255.f, (edge & 255) / 255.f, 1);
-        p_glClear(GL_COLOR_BUFFER_BIT);
-        p_glEnable(GL_SCISSOR_TEST);
-        p_glScissor(inset, inset, g->scene.w - 2 * inset, g->scene.h - 2 * inset);
-    }
     draw_pane(&g->under);
-    p_glDisable(GL_SCISSOR_TEST);
 }
 
 // --- Frames
@@ -1020,7 +1009,13 @@ static void draw_window(BloodcastGpu *g, GLuint fbo, bool flip) {
         for (int i = 0; i < 4; i++) shade[i] += (was[i] - shade[i]) * left;
         bind(5, g->turn.was.tex);
     }
-    p_glUniform4f(p->wide, left, 0.0f, 0.0f, 0.0f);
+    const unsigned background = bloodcast_palette(0), foreground = bloodcast_palette(1);
+    float line[3];
+    for (int i = 0; i < 3; i++) {
+        int shift = (2 - i) * 8;
+        line[i] = (((background >> shift) & 255) * 0.87f + ((foreground >> shift) & 255) * 0.13f) / 255.0f;
+    }
+    p_glUniform4f(p->wide, left, line[0], line[1], line[2]);
     p_glUniform4fv(p->shade, 1, shade);
     p_glUniform4f(p->part, (float)g->scene.w, (float)g->scene.h, (float)m, g->look.panel_radius);
     p_glUniform4f(p->at, b ? b->x : 0.0f, b ? b->y : 0.0f, b ? b->scale / g->on.scale : 0.0f, flip ? 1.0f : 0.0f);
