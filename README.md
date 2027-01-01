@@ -1,12 +1,12 @@
 # Pulse
 
-A Blood launcher and Quick Chat for Omarchy, forked from [Bloodcast](https://github.com/ChloeVPin/Bloodcast). The Linux launcher uses the Omarchy palette, fontconfig monospace face, square edges and opaque surfaces.
+A Blood launcher and Quick Chat for Omarchy, forked from [Bloodcast](https://github.com/ChloeVPin/Bloodcast). Pulse pairs live Omarchy colors with proportional interface text, grouped controls and quieter selection states inspired by [Bloodmail](https://github.com/DeepanshuMishraa/bloodmail). See the [work list](docs/pulse-roadmap.md).
 
 ![Pulse search in Tokyo Night](docs/pulse.png)
 
 ## Use it
 
-Press **Super+Space** or run `pulse`. Search for `themes`, `backgrounds`, `capture`, `sound settings` or `power menu` to open Omarchy’s own pickers and menus. When Omarchy Control is installed, Pulse also indexes available settings at startup. Selecting a setting opens its editor for review. Press Ctrl+K on a result for more actions. The launcher retains Bloodcast’s app and file search, calculator, clipboard history, commands, snippets and extensions.
+Press **Super+Space** or run `pulse`. Search for `themes`, `backgrounds`, `capture`, `sound settings` or `power menu` to find desktop controls. Theme and background lists run inside Pulse. Graphical settings can open Omarchy Control. When Omarchy Control is installed, Pulse also indexes available settings at startup. Selecting a setting opens its editor for review. Press Ctrl+K on a result for more actions. The launcher retains Bloodcast’s app and file search, calculator, clipboard history, commands, snippets and extensions.
 
 Type `omarchy update` and press **Enter** to run it inside Pulse. Choose **Omarchy Update Menu** for the desktop menu. Pulse indexes executable names from PATH at startup. Try `git status` or `omarchy theme list`. Prefix shell expressions with `>` for pipes, quotes or redirection.
 
@@ -22,18 +22,24 @@ Use **Alt+Q** (Option+Q) for Quick Chat after binding it below. Sign in once in 
 - Attach up to four PNG, JPEG or WebP images with the paperclip or Ctrl+O, paste a screenshot with Ctrl+V, or drop images into Quick Chat. Review or remove them before sending. If you send images alone, Pulse asks for a description.
 - Images are resized to at most 2400 pixels on the longest side. Saved chats keep local copies for retries and follow-ups. Deleting a chat removes its unshared copies. Temporary chats use short-lived request files and skip history. Each request includes up to four recent images from that chat.
 - Enter sends a message. Shift+Enter inserts a line break. Ctrl+Shift+V inserts the Wayland primary selection for review before sending.
-- Ctrl+K searches conversation titles and messages. Pin, rename or delete a chat from history.
+- Ctrl+K opens actions. Use History to search titles and messages. Pin, rename or delete a chat from history.
 - Ctrl+N starts fresh. Turn on Temporary before the first message to skip saving that conversation. Esc returns from a panel or hides the overlay. Hiding retains the current conversation in memory.
 - Think requests higher reasoning effort. Copy individual answers or code blocks, stop a request, or retry the most recent answer.
 
+- Press **Ctrl+I** on a launcher result or terminal output to review a draft in Quick Chat. Use **@** for context and **/** for commands. Review attachments before sending. Terminal context comes from the latest handoff.
+- Use **Ctrl+Shift+Enter** to review an answer before pasting it into the previous window. Confirming replaces the clipboard. This needs wl-clipboard, Hyprland and wtype.
+- Choose a model, enable Web for a supported request, or connect a local Ollama or LM Studio server. Model capabilities vary. Configure reusable commands, shortcuts and optional personal instructions in Chat settings.
+- Dictation requires confirmation before recording. Check your Superwhisper or Hex configuration and transcription provider before use.
+- Search for Developer Tools, Workspaces or Pulse Extensions to explore installed integrations.
+
 ## Build and install
 
-The Omarchy build targets Linux and Wayland with layer-shell. Use Blood 0.0.23, Clang 19 or newer, libvterm, Wayland protocols, pkg-config, the Linux development libraries in [package.blood](package.blood), Python with PyGObject, GTK 4, gtk4-layer-shell, WebKitGTK 6, Node.js and npm. Quick Chat uses the system Codex CLI at `/usr/bin/codex` (tested with 0.180.0). The install script builds the Blood executable and extension runner and installs them with the chat assets and desktop entries under `~/.local`.
+The Omarchy build targets Linux and Wayland with layer-shell. Use Blood 0.0.30, Clang 19 or newer, libvterm, Wayland protocols, pkg-config, the Linux development libraries in [package.blood](package.blood), Python with PyGObject, GTK 4, gtk4-layer-shell, WebKitGTK 6, Node.js, npm and fzf. Quick Chat uses the system Codex CLI at `/usr/bin/codex` (tested with 0.180.0). The install script builds the Blood executable and extension runner and installs them with the chat assets and desktop entries under `~/.local`.
 
 ```sh
 git clone https://github.com/itsandrewtjames/Pulse
 cd Pulse
-export PATH="$(scripts/get-blood.sh "$HOME/.cache/pulse/blood-0.0.23"):$PATH"
+export PATH="$(scripts/get-blood.sh "$HOME/.cache/pulse/blood-0.0.30"):$PATH"
 ./omarchy/install.sh
 /usr/bin/python omarchy/test_chat.py
 ```
@@ -52,7 +58,7 @@ The upstream packaging scripts still target Bloodcast. Use the Omarchy installer
 
 ## History and privacy
 
-Blood prepares conversation context. A GTK and WebKit host runs the local chat interface and manages sign-in, subprocesses and history. It starts a fresh `codex exec --ephemeral` for each reply, with separate Codex and SQLite homes, user configuration ignored, shell and app tools disabled, and no session resume. It never opens a ChatGPT conversation through the web app. The current question and up to 20 recent exchanges within a 120,000-byte context budget go to OpenAI for processing. Provider retention and account limits still apply.
+Blood prepares conversation context. A GTK and WebKit host runs the local chat interface and manages sign-in, subprocesses and history. For OpenAI it starts a fresh `codex app-server` with an ephemeral thread for each reply, with separate Codex and SQLite homes, user configuration ignored, shell and app tools disabled, and no session resume. It never opens a ChatGPT conversation through the web app. The current question and up to 20 recent exchanges within a 120,000-byte context budget go to the chosen provider along with requested context, attachments and any enabled instructions. Provider retention and account limits still apply.
 
 Pulse stores history as plaintext in `~/.local/state/pulse/chat/history.json` with owner-only permissions. Authentication state is under the adjacent `codex/` directory. These paths follow XDG_STATE_HOME. Signing out keeps local history. Temporary mode skips the history file. Anything explicitly copied may appear in desktop clipboard managers.
 
