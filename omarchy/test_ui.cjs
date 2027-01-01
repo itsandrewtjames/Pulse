@@ -3,6 +3,7 @@ const { chromium } = require("playwright-core");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const assets = {
+  "suite.html":"suite.html", "suite.js":"suite.js", "suite.css":"suite.css",
   "marked.umd.js": "node_modules/marked/lib/marked.umd.js",
   "purify.min.js": "node_modules/dompurify/dist/purify.min.js",
   "chat.css": "chat.css",
@@ -43,6 +44,29 @@ const assets = {
       await input.fill(text);
       await input.press("Enter");
     };
+    await page.goto("https://pulse.test/suite.html");
+    await receive({start:"home"});
+    assert.equal((await events("run")).at(-1).route,"home");
+    await receive({id:1,route:"home",view:{title:"All tools",rows:[{title:"Keys",action:{route:"ai"}}]}});
+    await page.fill("#find","Keys");
+    await page.keyboard.press("Enter");
+    assert.equal((await events("run")).at(-1).route,"ai");
+    await receive({id:2,route:"ai",view:{title:"Keys",fields:[{key:"secret",label:"Key",type:"password"}],actions:[{label:"Save",op:"save",confirm:"Save?"}]}});
+    await page.fill("[data-field]", "fake-key");
+    await page.click("text=Save");
+    assert.equal((await events("run")).length,2);
+    await page.keyboard.press("Escape");
+    assert.equal((await events("run")).length,2);
+    await page.click("#home");
+    assert.deepEqual((await events("run")).at(-1).data,{});
+    await receive({id:3,route:"home",view:{title:"Review",actions:[{label:"Apply",op:"apply",confirm:"Apply this?"}]}});
+    await page.click("#tools button");
+    await page.click("#apply");
+    assert.equal((await events("run")).at(-1).op,"apply");
+    await receive({id:4,error:"Unavailable"});
+    assert.equal(await page.textContent("#feedback"),"Unavailable");
+    await page.keyboard.press("Escape");
+    assert.equal(await page.inputValue("[data-field]"),"");
     await page.goto("https://pulse.test/index.html");
     await receive({
       chats: [],

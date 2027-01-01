@@ -809,6 +809,7 @@ function saveSnippet(text, name = "Snippet") {
       warning.setAttribute("role", "alert"); warning.textContent = "Storage is full. Remove a saved snippet in settings."; return;
     }
     preferences.snippets = snippets;
+    post("saveNote", {name:field.value.trim(),text,kind:"snippet"});
     savePrefs(); closePopup(); input.focus();
   }, "note", false, "primary");
   field.focus(); field.select();
@@ -1015,11 +1016,41 @@ function commandItems() {
 function lastAnswer() {
   return current?.messages.findLast((m) => m.role === "assistant")?.content;
 }
+function inspectUsage() {
+  const panel = popupShell("Estimated text usage", "usage");
+  const messages = [...(current?.messages || []), {content: input.value, contexts: draft.contexts}];
+  const length = messages.reduce((n, m) => n + (m.content || "").length +
+    (m.contexts || []).reduce((count, c) => count + (c.text || "").length, 0), 0);
+  const estimate = Math.ceil(length / 4).toLocaleString();
+  el(panel, "p", "About " + estimate + " tokens in this conversation, including your draft and attached text.", "empty-note");
+  el(panel, "p", "Based on four characters per token. Images, memory, instructions and provider overhead are excluded. Actual usage varies by model and language.", "empty-note");
+  panel.querySelector("button").focus();
+}
+function reviewMemory() {
+  const note = (input.value.trim() || current?.messages.findLast(m => m.role === "user")?.content || "").trim();
+  if (!note) return error("Write a preference in the composer first.");
+  const text = [...(preferences.memory || []), note].join("\n");
+  if (text.length > 24000) return error("Shorten your note or free up space in Memory.");
+  openSettings();
+  $("memory-tab").click();
+  $("memory-notes").value = text;
+  $("memory-notes").focus();
+}
+function showSources() {
+  const links = new Set([...main.querySelectorAll(".markdown a[href]")].map(a => a.href));
+  showChoices("Links in this conversation", Array.from(links, url => ({
+    label: url, icon: "web", run: () => post("openLink", {url})
+  })), { search: true });
+}
 function actionItems() {
   return [
     ...(lastAnswer() ? [{label:"Paste last answer",icon:"paste",hint:"Ctrl+Shift+Enter",run:()=>confirmPaste(lastAnswer())}] : []),
     { label: "New chat", icon: "plus", hint: "Ctrl+N", run: fresh },
     { label: "Search history", icon: "history", run: () => toggleHistory(true) },
+    { label: "Estimated text usage", icon: "model", run: inspectUsage },
+    ...(main.querySelector(".markdown a[href]") ? [{label:"Conversation links", icon:"web", run:showSources}] : []),
+    ...(!current?.temporary && !newTemporary && (input.value.trim() || current?.messages.length) ?
+      [{label:"Review last prompt for memory", icon:"note", run:reviewMemory}] : []),
     ...(current ? [
       { label: "Find in conversation", icon: "search", hint: "Ctrl+F", run: openChatSearch },
       { label: "Export chat", icon: "download", run: () => exportChat(current) }
@@ -1028,8 +1059,8 @@ function actionItems() {
     { label: "Insert snippet", icon: "note", run: useSnippet },
     { label: "Pulse Tools", icon: "command", run: () => { closePopup(); post("suite", { route: "home" }); } },
     { label: "AI tools", icon: "command", run: () => { closePopup(); post("suite", { route: "ai" }); } },
-    { label: "Pop out chat", icon: "panel", run: () => { closePopup(); post("popout"); } },
-    { label: "Documents", icon: "note", run: () => { closePopup(); post("documents"); } },
+    { label: document.body.classList.contains("popped") ? "Dock chat" : "Pop out chat", icon: "panel", run: () => { closePopup(); post("popout"); } },
+    { label: "Documents", icon: "note", run: () => { closePopup(); post("documents", {ticket:draft.ticket}); } },
     ...(lastAnswer() ? [{ label: "Speak answer", icon: "think", run: () => { closePopup(); post("speak", { text: lastAnswer() }); } }] : []),
     { label: "Add context", icon: "context", run: contextMenu },
     { label: "Attach images", icon: "attach", hint: "Ctrl+O", run: () => { closePopup(); $("picker").click(); } },
@@ -1224,6 +1255,7 @@ document.addEventListener("keydown", (e) => {
   }
 }, true);
 function receive(data) {
+  if (data.notice) { error(data.notice); setTimeout(() => { if ($("alert").textContent === data.notice) error(); }, 2500); }
   if ("popped" in data) document.body.classList.toggle("popped", !!data.popped);
   if (data.theme) {
     for (const [key, value] of Object.entries(data.theme)) document.documentElement.style.setProperty("--" + key, value);

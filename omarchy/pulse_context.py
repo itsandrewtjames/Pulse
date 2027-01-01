@@ -223,11 +223,96 @@ def _public_path(path, folder=False):
     return resolved
 
 
+def _office_text(path):
+    """Extract visible cell values or paragraphs without executing embedded content."""
+    import zipfile
+    from xml.etree import ElementTree as ET
+
+    budget = 8 * 1024 * 1024
+
+    def parse(name):
+        nonlocal budget
+        info = book.getinfo(name)
+        budget -= info.file_size
+        if budget < 0:
+            raise ContextError("Document contents exceed the 8 MB extraction limit.")
+        raw = book.read(info)
+        if b"\0" in raw or b"<!DOCTYPE" in raw or b"<!ENTITY" in raw:
+            raise ContextError("Unsupported document encoding or XML declaration.")
+        return ET.fromstring(raw.decode("utf-8-sig"))
+
+    def strings(node):
+        return "".join(n.text or "" for n in node.findall(".//{*}t"))
+
+    def lines():
+        suffix = path.suffix.lower()
+        if suffix == ".docx":
+            for p in parse("word/document.xml").iterfind(".//{*}p"):
+                yield strings(p)
+        elif suffix == ".ods":
+            for row in parse("content.xml").iterfind(".//{*}table-row"):
+                for cell in row:
+                    yield (
+                        " ".join(
+                            "".join(p.itertext()) for p in cell.iterfind(".//{*}p")
+                        )
+                        + "\t"
+                    )
+                yield "\n"
+        else:
+            shared = []
+            if "xl/sharedStrings.xml" in book.namelist():
+                shared = [strings(s) for s in parse("xl/sharedStrings.xml")]
+            for name in sorted(book.namelist()):
+                if not re.fullmatch(r"xl/worksheets/sheet[0-9]+\.xml", name):
+                    continue
+                yield "[" + Path(name).stem + "]\n"
+                for row in parse(name).iterfind(".//{*}row"):
+                    for cell in row.iterfind("{*}c"):
+                        value = cell.findtext("{*}v", default="")
+                        if cell.get("t") == "s":
+                            if not value.isdigit():
+                                raise ValueError
+                            value = shared[int(value)]
+                        elif cell.get("t") == "inlineStr":
+                            value = strings(cell)
+                        yield cell.get("r", "") + "=" + value + "\t"
+                    yield "\n"
+
+    try:
+        with zipfile.ZipFile(path) as book:
+            parts = []
+            length = 0
+            for part in lines():
+                if path.suffix.lower() == ".docx":
+                    part += "\n"
+                parts.append(part)
+                length += len(part)
+                if length > TEXT_LIMIT:
+                    break
+            return "".join(parts)
+    except (
+        zipfile.BadZipFile,
+        KeyError,
+        IndexError,
+        ET.ParseError,
+        ValueError,
+        RuntimeError,
+        OverflowError,
+        LookupError,
+    ) as exc:
+        raise ContextError(
+            "Could not read this document. Choose an unencrypted, valid file."
+        ) from exc
+
+
 def _read_file(path):
     path = _public_path(path)
     if path.stat().st_size > FILE_LIMIT:
         raise ContextError("Choose a file smaller than 8 MB.")
-    if path.suffix.lower() == ".pdf":
+    if path.suffix.lower() in {".docx", ".xlsx", ".ods"}:
+        raw = _office_text(path)
+    elif path.suffix.lower() == ".pdf":
         raw = _bounded_command(
             ["pdftotext", "-f", "1", "-l", "12", "-layout", str(path), "-"],
             limit=256_000,
@@ -240,7 +325,7 @@ def _read_file(path):
             "Dockerfile",
             "Cargo.lock",
         }:
-            raise ContextError("Choose a supported text file or PDF.")
+            raise ContextError("Choose text, PDF, DOCX, XLSX or ODS.")
         with path.open("rb") as stream:
             raw = stream.read(TEXT_LIMIT * 4 + 1)
         if b"\0" in raw:

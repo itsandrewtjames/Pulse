@@ -32,6 +32,21 @@ Use **Alt+Q** (Option+Q) for Quick Chat after binding it below. Sign in once in 
 - Dictation requires confirmation before recording. Check your Superwhisper or Hex configuration and transcription provider before use.
 - Search for Developer Tools, Workspaces or Pulse Extensions to explore installed integrations.
 
+## Pulse Tools
+
+Press **Super+Space**, search for **Pulse Tools** and press Enter. You can also open a tool by name from search, use **Ctrl+K** in Quick Chat or run `pulse tools`. Filter the list, use the arrow keys and press Enter. **Esc** goes back, **Ctrl+K** returns to All tools and **Ctrl+R** refreshes the current tool.
+
+- **Desktop** previews theme colors and backgrounds. It includes settings, audio, Wi-Fi, Bluetooth, notifications, system monitoring, user services and diagnostics. Update and package changes open a command for review in Pulse. Inspect diagnostic output for private information before sharing.
+- **Workspace** saves and restores application placement, builds ordered workflows and manages shortcuts and extensions. Focus sessions move matching windows to a special workspace. Encrypted backup transfers saved layouts and workflows using GPG. It excludes credentials and chat history.
+- **Developer** includes local Git, read-only GitHub browsing via `gh`, Docker, listening ports, JSON and regular expressions, an HTTP client and local Blood commands. Saved HTTP requests use local plaintext. Keep secrets out of saved requests.
+- **Intelligence** manages Anthropic and Gemini keys, image generation and edits using a separate OpenAI image key, and trusted local stdio MCP servers. Keys are stored as owner-only files in `$XDG_STATE_HOME/pulse/providers` (normally `~/.local/state/pulse/providers`). Third-party model and image requests can incur charges. Only configure servers you trust to execute as your user. Inspect tool arguments and results before sharing.
+- **Productivity** searches chats, notes and snippets, transforms selected text, translates through a reviewed draft, previews screenshots and extracts text with Tesseract. Calculation history is opt-in and retains up to 100 copied results.
+- **Research** searches up to 12 explicitly chosen project documents with keywords or local Ollama embeddings using `nomic-embed-text`. Review source excerpts and the draft before sending. Quick Links supports HTTPS templates with a `{query}` placeholder.
+
+In Quick Chat, use **Ctrl+K** for presets, documents, Markdown export, text usage estimates, memory review, conversation links and a separate chat window. Choose **Dock chat** to return. Organize history with folders, tags and archives. Editing and regenerating preserve the original conversation. Compare answers across branches. Completion notifications and personal memory are opt-in. Read-aloud uses `espeak-ng` when installed.
+
+Documents extracts text from local text files, the first 12 PDF pages via `pdftotext`, DOCX paragraphs, XLSX cell values and ODS rows. It accepts up to eight files with a combined text budget of 24,000 characters. Check the preview for truncation. Formulas are never evaluated and formatting is omitted.
+
 ## Build and install
 
 The Omarchy build targets Linux and Wayland with layer-shell. Use Blood 0.0.30, Clang 19 or newer, libvterm, Wayland protocols, pkg-config, the Linux development libraries in [package.blood](package.blood), Python with PyGObject, GTK 4, gtk4-layer-shell, WebKitGTK 6, Node.js, npm and fzf. Quick Chat uses the system Codex CLI at `/usr/bin/codex` (tested with 0.180.0). The install script builds the Blood executable and extension runner and installs them with the chat assets and desktop entries under `~/.local`.

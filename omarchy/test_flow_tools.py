@@ -67,6 +67,34 @@ class FlowTests(unittest.TestCase):
             self.assertEqual(dispatch.call_count, 3)
             dispatch.assert_any_call("movetoworkspacesilent", "2,address:0x123")
 
+    def test_layout_restore_waits_for_distinct_windows(self):
+        first = {"class": "Editor", "address": "0x1"}
+        second = dict(first, address="0x2")
+        third = dict(first, address="0x3")
+        flow.save({"layouts": {"Desk": [dict(app="editor.desktop", workspace=i) for i in [1, 2, 3]]}})
+        polls = [[first], [first, second], [first, second, third]]
+        with patch.object(flow, "clients", side_effect=polls), patch.object(flow, "launch"), \
+             patch.object(flow.time, "sleep"), patch.object(flow, "place_window") as place:
+            self.call("workspaces", "restore", layout="Desk")
+        self.assertEqual([call.args[0] for call in place.call_args_list], [first, second, third])
+
+    def test_lua_dispatch_validates_targets_and_only_retries_unknown_dispatchers(self):
+        with patch.object(flow, "run", return_value="ok") as run:
+            flow.hypr_dispatch("movetoworkspacesilent", "special:pulse-focus,address:0xab")
+            run.assert_called_once_with(["hyprctl", "dispatch",
+                'hl.dsp.window.move({ workspace = "special:pulse-focus", follow = false, window = "address:0xab" })'])
+            for arg in ("1,address:0x12;", "2,address:0x1\n", "special:other,address:0x2"):
+                with self.assertRaises(ValueError):
+                    flow.hypr_dispatch("movetoworkspacesilent", arg)
+            self.assertEqual(run.call_count, 1)
+        with patch.object(flow, "run", side_effect=[ValueError("Unknown dispatcher"), "ok"]) as run:
+            flow.hypr_dispatch("workspace", 3)
+            self.assertEqual(run.call_args.args[0], ["hyprctl", "dispatch", "workspace", "3"])
+        with patch.object(flow, "run", side_effect=ValueError("timed out")) as run:
+            with self.assertRaises(ValueError):
+                flow.hypr_dispatch("togglefloating", "address:0x1")
+            self.assertEqual(run.call_count, 1)
+
     def test_focus_hides_and_restores_only_same_window(self):
         window = dict(address="0x123", pid=4, **{"class": "Discord"}, workspace=dict(id=2, name="2"))
         def dispatch(action, arg):

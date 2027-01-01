@@ -390,7 +390,14 @@ fn execute_action(mut s: State, mut sh: ui.Window, move act: Action) needs { ui.
             save_command(mut s, CommandEntry { name, kind: to.kind, value: to.value })
         }
         .SaveCommand { name, line } => save_command(mut s, CommandEntry { name, kind: "shell", value: line, words: "show" }),
-        .Copy(text) => hand_out(mut s, mut sh, 0u64, text, false),
+        .Copy(text) => {
+            if s.os is .Linux && !s.sandbox && s.results.get_view(s.sel) is .Some(item) {
+                if item.kind is .Calculator && item.action == Action.Copy(text.clone()) {
+                    remember_calculation(s.query, text)
+                }
+            }
+            hand_out(mut s, mut sh, 0u64, text, false)
+        }
         .Paste(text) => hand_out(mut s, mut sh, 0u64, text, true),
         .CopyStyled { style, text } => hand_out(mut s, mut sh, style, text, false),
         .PasteStyled { style, text } => hand_out(mut s, mut sh, style, text, true),
@@ -785,4 +792,19 @@ fn try_hotkey(mut s: State, mut sh: ui.Window) needs { ui.WindowHost, Native } {
         pane_note(mut s, "Shortcut changed to $caps. If another app opens too, it has the same one", false)
     }
     apply_hotkeys(mut s, mut sh)
+}
+
+/// Only remember results deliberately copied after enabling history in Pulse Tools.
+fn remember_calculation(query: str, result: str) needs { std.sys.Fs, std.sys.Env } {
+    if !(load_own("remember-calculations") is .Ready(_)) { return }
+    let name = "calculations.tsv"
+    let entry = "${one_line(query, 512u64).replace("\t", " ")}\t${one_line(result, 512u64).replace("\t", " ")}"
+    let lines: Vec<str> = [entry.clone()]
+    if load_own(name) is .Ready(old) {
+        for line in old.split("\n") {
+            if lines.len() >= 100u64 { break }
+            if line.len() > 0u64 && line != entry { lines.push(line.clone()) }
+        }
+    }
+    let _ = write_own(name, std.text.join(lines, "\n"))
 }

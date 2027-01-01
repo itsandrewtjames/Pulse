@@ -6,6 +6,7 @@ import json
 import os
 import re
 import signal
+import shutil
 import subprocess as sp
 import sys
 import tempfile
@@ -59,6 +60,7 @@ def environment():
         CODEX_HOME=str(DATA / "codex"),
         CODEX_SQLITE_HOME=str(DATA / "codex"),
         NO_COLOR="1",
+        XDG_STATE_HOME=str(STATE),
     )
 
 
@@ -201,7 +203,7 @@ def provider_args():
 
 def provider_request(data, folder):
     provider = data.get("provider") or "codex"
-    if provider not in ("codex", "ollama", "lmstudio"):
+    if provider not in ("codex", "ollama", "lmstudio", "anthropic", "gemini"):
         raise ValueError("Unknown provider")
     model = data.get("model") or ""
     effort = data.get("effort") or ("high" if data.get("deep") else "")
@@ -222,9 +224,35 @@ def provider_request(data, folder):
         "memory": memory[:24000]
         if isinstance(memory, str) and not data.get("temporary")
         else "",
+        "instructions": str(data.get("instructions") or "")[:12000],
         "prompt": prompt,
         "images": images,
     }
+
+
+def clean_title(name):
+    return re.sub(r"[^\w .-]", "_", str(name)).strip(" .")[:54] or "Pulse chat"
+
+
+def save_note(data):
+    folder = (
+        SHELL.parents[1]
+        / "pulse-launcher"
+        / ("snippets" if data.get("kind") == "snippet" else "notes")
+    )
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if folder.is_symlink():
+        raise ValueError("Invalid destination")
+    title = clean_title(data["name"])
+    for i in range(1, 1000):
+        file = folder / (title + ("" if i == 1 else f" {i}") + ".md")
+        try:
+            with file.open("x") as stream:
+                stream.write(data["text"] + "\n")
+            return file
+        except FileExistsError:
+            continue
+    raise ValueError("Too many files with this name")
 
 
 class Overlay(Gtk.Application):
@@ -345,6 +373,8 @@ class Chat(Overlay):
         super().__init__()
         self.context = Context(self)
         self.last_terminal = ""
+        self.docked = None
+        self.size_mode = "compact"
         self.pending = []
         self.prefs = workspace.load(DATA / "preferences.json")
         action = Gio.SimpleAction.new("compose", GLib.VariantType.new("(ss)"))
@@ -352,6 +382,9 @@ class Chat(Overlay):
         self.add_action(action)
 
     def resize(self, mode):
+        self.size_mode = mode
+        if self.docked:
+            return
         width, height = {
             "compact": (740, 164),
             "draft": (740, 246),
@@ -385,9 +418,100 @@ class Chat(Overlay):
 
     def flush_drafts(self):
         if self.ready and self.pending:
-            workspace.compose(self, *self.pending.pop(0))
+            route, text = self.pending.pop(0)
+            if route == "resume":
+                self.emit_ui(resumeId=text)
+            else:
+                workspace.compose(self, route, text)
             if self.pending:
                 GLib.idle_add(self.flush_drafts)
+
+    def popout(self):
+        previous = self.window
+        previous.set_child(None)
+        previous.set_visible(False)
+        if self.docked:
+            self.window, self.docked = self.docked, None
+            self.resize(self.size_mode)
+            previous.destroy()
+        else:
+            self.docked = previous
+            self.window = Gtk.ApplicationWindow(
+                application=self, title="Pulse Quick Chat"
+            )
+            self.window.set_default_size(860, 680)
+            self.window.connect("close-request", self.redock)
+        self.window.set_child(self.web)
+        self.window.present()
+        self.web.grab_focus()
+        self.emit_ui(popped=self.docked is not None)
+
+    def redock(self, *_):
+        self.popout()
+        return True
+
+    def export_chat(self, data):
+        text = str(data["text"]).encode()
+        dialog = Gtk.FileDialog(title="Export conversation")
+        dialog.set_initial_name(clean_title(data["name"]) + ".md")
+
+        def done(dialog, result):
+            try:
+                file = dialog.save_finish(result)
+                if file.get_path():
+                    file.replace_contents(
+                        text, None, False, Gio.FileCreateFlags.PRIVATE, None
+                    )
+                else:
+                    self.emit_ui(error="Choose a local destination.")
+            except GLib.Error as exc:
+                if not exc.matches(Gtk.dialog_error_quark(), Gtk.DialogError.DISMISSED):
+                    self.emit_ui(error="Could not export this conversation.")
+            finally:
+                self.window.present()
+
+        self.window.set_visible(False)
+        dialog.save(None, None, done)
+
+    def documents(self, ticket):
+        from pulse_context import _read_file, ContextError
+
+        dialog = Gtk.FileDialog(title="Attach documents")
+
+        def picked(dialog, result):
+            try:
+                paths = [f.get_path() for f in dialog.open_multiple_finish(result)]
+            except GLib.Error:
+                return
+            finally:
+                self.window.present()
+
+            def collect():
+                if not paths or len(paths) > 8 or not all(paths):
+                    raise ContextError("Choose up to eight local documents.")
+                parts = [_read_file(Path(path))["context"] for path in paths]
+                if len(parts) == 1:
+                    return {"context": parts[0]}
+                text = "\n\n".join(part["name"] + "\n" + part["text"] for part in parts)
+                if len(text) > 24000:
+                    raise ContextError(
+                        "Combined text exceeds 24,000 characters. Select fewer or smaller documents."
+                    )
+                return {
+                    "context": {
+                        "name": ", ".join(part["name"] for part in parts)[:160],
+                        "text": text,
+                    }
+                }
+
+            if self.context.busy:
+                return self.emit_ui(contextError="Another attachment is pending.")
+            self.context.ticket = ticket
+            self.context.busy = True
+            self.context._run(collect)
+
+        self.window.set_visible(False)
+        dialog.open_multiple(None, None, picked)
 
     def choose_images(self, web, request):
         # A layer-shell overlay otherwise stays above the system file picker.
@@ -453,7 +577,7 @@ class Chat(Overlay):
             self.files = None
 
     def models(self, provider):
-        if provider not in ("codex", "ollama", "lmstudio"):
+        if provider not in ("codex", "ollama", "lmstudio", "anthropic", "gemini"):
             raise ValueError("Unknown provider")
         if provider in self.discovery:
             return
@@ -627,6 +751,43 @@ class Chat(Overlay):
                 self.prefs = workspace.save(
                     DATA / "preferences.json", data["preferences"]
                 )
+            elif action == "exportChat":
+                self.export_chat(data)
+            elif action == "documents":
+                self.documents(data.get("ticket"))
+            elif action == "popout":
+                self.popout()
+            elif action == "suite":
+                if data.get("route") in ("home", "ai"):
+                    sp.Popen(
+                        [str(BINARY), "tools", data["route"]], start_new_session=True
+                    )
+                    self.window.set_visible(False)
+            elif action == "completed":
+                if (
+                    self.prefs.get("notifyCompleted")
+                    and not data.get("temporary")
+                    and not self.window.get_visible()
+                ):
+                    self.send_notification(
+                        "reply", Gio.Notification.new("Your Pulse reply is ready")
+                    )
+            elif action == "saveNote":
+                save_note(data)
+                self.emit_ui(notice="Saved in Pulse")
+            elif action == "speak":
+                speak = shutil.which("espeak-ng") or shutil.which("espeak")
+                if not speak:
+                    self.emit_ui(error="Install espeak-ng to read replies aloud.")
+                else:
+                    proc = sp.Popen(
+                        [speak, "--stdin"], stdin=sp.PIPE, start_new_session=True
+                    )
+                    threading.Thread(
+                        target=proc.communicate,
+                        args=(str(data["text"])[:12000].encode(),),
+                        daemon=True,
+                    ).start()
             elif action == "command":
                 workspace.compose(self, "prompt", data["name"], data.get("ticket"))
             elif action == "context":

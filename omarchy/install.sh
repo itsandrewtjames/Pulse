@@ -10,7 +10,7 @@ npm ci --omit=dev --prefix omarchy --ignore-scripts --no-audit --no-fund
 install -d "$share" "$prefix/bin" "$prefix/share/applications" "$prefix/share/icons/hicolor/scalable/apps"
 scripts/make-recipe.sh "$share/recipe"
 python3 scripts/texts.py pack "$share/languages"
-install -m644 omarchy/{keys.html,keys.js,keys.css,index.html,chat.css,chat.js,preferences.js,chat.py,providers.py,pulse_context.py,workspace.py} omarchy/node_modules/{marked/lib/marked.umd.js,dompurify/dist/purify.min.js} "$share"
+install -m644 omarchy/{keys.html,keys.js,keys.css,index.html,chat.css,chat.js,preferences.js,chat.py,providers.py,pulse_context.py,workspace.py,suite.py,suite.html,suite.css,suite.js,desktop_tools.py,flow_tools.py,developer_tools.py,ai_tools.py,productivity.py,research_tools.py} omarchy/node_modules/{marked/lib/marked.umd.js,dompurify/dist/purify.min.js} "$share"
 install -m644 omarchy/node_modules/marked/LICENSE "$share/marked-license.txt"
 install -m644 omarchy/node_modules/dompurify/LICENSE "$share/dompurify-license.txt"
 install -m644 LICENSE THIRD_PARTY.md "$share"

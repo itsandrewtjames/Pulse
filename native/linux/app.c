@@ -250,6 +250,7 @@ static const char help[] =
     "Pulse, an Omarchy launcher\n\n"
     "  pulse            show it\n"
     "  pulse chat       toggle Quick Chat\n"
+    "  pulse tools      open Pulse Tools or a named tool\n"
     "  pulse keys       toggle live Hyprland keybindings\n"
     "  pulse toggle     show or hide it; have your desktop run this for a shortcut\n"
     "  pulse search TEXT\n"
@@ -287,6 +288,12 @@ uint64_t bloodcast_reader(void) {
     if (bloodcast_pictures_served() || bloodcast_fetched() || bloodcast_altered() || bloodcast_tool_locked() || bloodcast_film_played() || bloodcast_said() || bloodcast_prepared()) return 1;
     char **w = words();
     if (!w[0] || !w[1] || getenv("BLOODCAST_VERIFY_DIR")) return 0;
+    if (bloodcast_started_as("tools")) {
+        char *tools = bloodcast_own_file("suite.py");
+        if (tools) execl("/usr/bin/python", "python", "-I", tools, w[2] ? w[2] : "home", (char *)NULL);
+        perror("Pulse Tools");
+        exit(1);
+    }
     if (bloodcast_started_as("chat") || bloodcast_started_as("keys")) {
         char *chat = bloodcast_own_file("chat.py");
         if (chat && w[2] && !strcmp(w[1], "chat") && !strcmp(w[2], "--command") && w[3])

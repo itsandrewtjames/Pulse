@@ -60,8 +60,38 @@ def hypr_json(kind):
         raise ValueError("Hyprland returned invalid data") from exc
 
 
+def dispatch_expression(action, arg):
+    """Build the current Hyprland Lua dispatcher only from validated operands."""
+    addr = r"address:0x[0-9a-fA-F]+"
+    ws = r"[1-9][0-9]{0,3}"
+    if action == "workspace" and re.fullmatch(ws, arg):
+        return f'hl.dsp.focus({{ workspace = "{arg}" }})'
+    if action == "movetoworkspacesilent":
+        match = re.fullmatch(fr"({ws}|special:pulse-focus),({addr})", arg)
+        if match:
+            target, window = match.groups()
+            return f'hl.dsp.window.move({{ workspace = "{target}", follow = false, window = "{window}" }})'
+    if action == "togglefloating" and re.fullmatch(addr, arg):
+        return f'hl.dsp.window.float({{ window = "{arg}", action = "toggle" }})'
+    if action in ("movewindowpixel", "resizewindowpixel"):
+        match = re.fullmatch(fr"exact (-?[0-9]{{1,6}}) (-?[0-9]{{1,6}}),({addr})", arg)
+        if match:
+            x, y, window = match.groups()
+            verb = "move" if action == "movewindowpixel" else "resize"
+            return f'hl.dsp.window.{verb}({{ window = "{window}", x = {int(x)}, y = {int(y)} }})'
+    raise ValueError("Invalid Hyprland action")
+
+
 def hypr_dispatch(action, arg):
-    result = run(["hyprctl", "dispatch", action, str(arg)]).strip()
+    expression = dispatch_expression(action, str(arg))
+    try:
+        result = run(["hyprctl", "dispatch", expression]).strip()
+    except ValueError as exc:
+        # Older compositors have no Lua dispatcher. Never retry an ambiguous
+        # timeout or a failed window operation (especially a floating toggle).
+        if not re.search(r"unknown dispatcher|invalid dispatcher|dispatcher .+not found", str(exc), re.I):
+            raise
+        result = run(["hyprctl", "dispatch", action, str(arg)]).strip()
     if result != "ok":
         raise ValueError(result or "Hyprland did not confirm the action.")
     return result
@@ -223,7 +253,8 @@ def workspace_view(op, data, prefs):
         snapshot = prefs.get("layouts", {}).get(name(data.get("layout")))
         if not snapshot:
             raise ValueError("Layout not found")
-        available = clients()
+        available = list(clients())
+        placed = set()
         pending = []
         for item in snapshot:
             ident, ws = app_id(item["app"]), item["workspace"]
@@ -235,16 +266,18 @@ def workspace_view(op, data, prefs):
                 pending.append(item)
                 continue
             available.remove(match)
+            placed.add(address(match))
             place_window(match, item)
         # Applications may take time to create windows. Bound the wait for all of them.
         deadline = time.monotonic() + 4
         while pending and time.monotonic() < deadline:
             time.sleep(0.25)
-            available = clients()
+            available = [c for c in clients() if address(c) not in placed]
             for item in pending[:]:
                 match = next((c for c in available if client_app(c, installed) == item["app"]), None)
                 if match:
                     available.remove(match)
+                    placed.add(address(match))
                     place_window(match, item)
                     pending.remove(item)
         return dict(title="Layout restored", note=(

@@ -94,7 +94,38 @@ pub fn linux_system(d: Desk) -> Vec<SystemEntry> {
     offer(mut out, d, SystemEntry { name: "Sleep Displays", symbol: "monitor" }, dim)
     let dark = SystemEntry { name: "Toggle Dark Mode", symbol: "contrast" }
     if d.tools.contains("pulse-tools") {
-        for tool in [("Developer Tools", "dev", "Git GitHub Docker processes ports"), ("Workspaces", "workspaces", "Hyprland switch workspace windows"), ("Pulse Extensions", "extensions", "Workflows scripts"), ("Omarchy Settings", "settings", "Configure desktop")] {
+        for tool in [
+            ("Package Search", "packages", "pacman install remove applications")
+            ("Semantic File Search", "semantic", "find documents content embeddings")
+            ("Research Documents", "research", "sources citations compare")
+            ("Quick Link Templates", "links", "parameterized URLs bookmarks")
+            ("Search Notes and Snippets", "library", "saved text library")
+            ("Pulse Tools", "home", "Actions dashboard tools")
+            ("Pulse Actions", "actions", "Selected text clipboard transform translate rewrite summarize")
+            ("AI Tools", "ai", "MCP image generation translate models")
+            ("Search Chats", "chats", "Chat history conversations")
+            ("System Monitor", "monitor", "CPU GPU battery disk memory")
+            ("Audio Devices", "audio", "Volume output microphone sources")
+            ("Bluetooth Devices", "bluetooth", "pair connect")
+            ("Wi-Fi Networks", "wifi", "connect wireless")
+            ("System Services", "services", "systemd journal logs")
+            ("Notification History", "notifications", "alerts dismiss")
+            ("Pulse Doctor", "doctor", "diagnose crashes failures")
+            ("Update Center", "updates", "packages omarchy upgrades")
+            ("Workflows", "workflows", "automation steps")
+            ("Focus Session", "focus", "timer distractions")
+            ("Edit Keybindings", "bindings", "Hyprland conflicts shortcuts")
+            ("Encrypted Backup", "sync", "sync restore configuration")
+            ("Git Repositories", "git", "project switcher branches diff worktrees")
+            ("GitHub", "github", "issues pull requests reviews")
+            ("Docker", "docker", "images containers logs")
+            ("Ports", "ports", "processes listening")
+            ("API Client", "api", "request HTTP JSON")
+            ("Blood Projects", "blood", "compiler build test")
+            ("Calculation History", "calculations", "math calculator results")
+            ("Capture and Annotate", "capture", "screenshot OCR")
+            ("Translate Text", "translate", "translation language")
+            ("Developer Tools", "dev", "Git GitHub Docker processes ports"), ("Workspaces", "workspaces", "Hyprland switch workspace windows"), ("Pulse Extensions", "extensions", "Workflows scripts"), ("Omarchy Settings", "settings", "Configure desktop")] {
             out.push(SystemEntry { name: tool.0.clone(), words: tool.2.clone(), symbol: "sliders", command: "pulse-tools ${tool.1}" })
         }
     }

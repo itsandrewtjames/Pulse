@@ -125,7 +125,13 @@ def project_path(value, kind="git"):
     if kind == "blood" and not (path / "package.blood").is_file():
         raise ToolError("The folder must contain package.blood.")
     if kind == "git":
-        command(["git", "--no-optional-locks", "rev-parse", "--show-toplevel"], cwd=path)
+        # Porcelain paths always start at the worktree root, even when the
+        # selected project folder is nested inside it.
+        root = command(["git", "--no-optional-locks", "rev-parse", "--show-toplevel"], cwd=path)
+        top = Path(root.removesuffix("\n"))
+        if not top.is_absolute() or not top.is_dir():
+            raise ToolError("Git did not return a valid worktree root.")
+        return top.resolve(strict=True)
     return path
 
 
@@ -153,7 +159,7 @@ def git(path, *args):
 
 
 def git_changes(path):
-    raw = git(path, "status", "--porcelain=v1", "-z", "--no-renames")
+    raw = git(path, "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all")
     return [(entry[:2], entry[3:]) for entry in raw.split("\0") if len(entry) >= 4]
 
 

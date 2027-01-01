@@ -79,8 +79,26 @@ class DeveloperToolsTest(unittest.TestCase):
                           [call.args[0] for call in command.call_args_list])
             self.assertIn("error", tools.dispatch("git", "stage", {"project": project, "file": "../other"}))
 
+    def test_git_uses_worktree_root_for_porcelain_paths(self):
+        subdir = self.root / "src"
+        subdir.mkdir()
+        def git(args, cwd=None):
+            if "rev-parse" in args:
+                self.assertEqual(cwd, subdir)
+                return str(self.root) + "\n"
+            self.assertEqual(cwd, self.root)
+            if "status" in args:
+                self.assertIn("--untracked-files=all", args)
+                return "?? src/file.txt\0"
+            self.assertEqual(args[-3:], ["add", "--", "src/file.txt"])
+            return ""
+        with patch.object(tools, "command", side_effect=git) as cmd:
+            view = tools.dispatch("git", "stage", {"project": str(subdir), "file": "src/file.txt"})
+            self.assertEqual(view["subtitle"], str(self.root))
+            self.assertEqual(cmd.call_count, 4)
+
     def test_git_commands_are_bounded_and_validated(self):
-        with patch.object(tools, "command", return_value="") as command:
+        with patch.object(tools, "command", return_value=str(self.root)) as command:
             project = str(self.root)
             self.assertIn("error", tools.dispatch("git", "branch-create", {"project": project, "branch": "--bad"}))
             tools.dispatch("git", "branch-create", {"project": project, "branch": "feat/example"})
