@@ -67,7 +67,7 @@ test "the paste switch asks macOS first, then turns pasting off and on" {
     assert s.pane.want_paste && s.prefs.paste && s.changed.len() == 0u64
     s.pane.want_paste = false
     s.pane.asked = .Some(true)
-    assert paste_line(s) == "In System Settings, click + and choose Bloodcast"
+    assert paste_line(s) == "In System Settings, click + and choose Pulse"
     s.os = .Linux
     assert paste_line(s) == "Allow remote interaction in the window your desktop shows"
     s.pane.rights = 2
@@ -285,7 +285,7 @@ test "where no app can have shortcuts, the settings say what to do instead" {
     tell_refusal(mut s, "")
     assert form(s).contains("Shows and hides it from any app")
     s.by_hand = true
-    assert form(s).contains("runs “bloodcast toggle”") && !form(s).contains("\nC\tkeys\t")
+    assert form(s).contains("runs “pulse toggle”") && !form(s).contains("\nC\tkeys\t")
     s.bindings = [Binding { target: "view:clipboard", shortcut: "cmd+j", refused: true }]
     update(mut s, .Pane(.Go(.Shortcuts)))
     assert binding_rows(s)[0].about == "This desktop lets no app have shortcuts"
@@ -358,7 +358,7 @@ test "the search opens as what is chosen, and bubbles are only asked for beside 
     }
     // Linux has neither.
     s.os = .Linux
-    assert !form(s).contains("search_bar") && !form(s).contains("\nV\t") && form(s).contains("slide\tglass")
+    assert !form(s).contains("search_bar") && !form(s).contains("\nV\t") && form(s).contains("Omarchy theme")
 }
 
 test "a bubble that is chosen comes last, and the last one stays" {

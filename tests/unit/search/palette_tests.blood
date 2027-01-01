@@ -115,7 +115,7 @@ priv fn in_section(s: State, section: str) -> str {
 test "empty query lists every source in its own section, apps first" {
     let s = fixture()
     assert in_section(s, "Applications") == "Notes|Safari|Visual Studio Code"
-    assert in_section(s, "Commands") == "GitHub|Open config folder|All Apps|Open Windows|Menu Items|Bookmarks|Upcoming Events|Recent Projects|Running Processes|Quick Notes|Run a Command|New Note|New Snippet|New Link|New Script|Bloodcast Settings|Import from a File|Shortcuts & Aliases|Extensions|Bloodcast Guide|About Bloodcast|Reload Your Files"
+    assert in_section(s, "Commands") == "GitHub|Open config folder|All Apps|Open Windows|Menu Items|Bookmarks|Upcoming Events|Recent Projects|Running Processes|Quick Notes|Run a Command|New Note|New Snippet|New Link|New Script|Pulse Settings|Import from a File|Shortcuts & Aliases|Extensions|Pulse Guide|About Pulse|Reload Your Files"
     assert in_section(s, "Snippets") == "Welcome"
     // The views come first, so that a new user finds them.
     assert in_section(s, "Suggestions") == "Clipboard History|Files|Screenshots|Snippets|Emoji & Symbols|What You Can Type"
@@ -643,7 +643,7 @@ test "what Bloodcast copies is among the copies, but no password and nothing whi
     let s = fixture()
     let before = s.clipboard.len()
     remember_copy(mut s, "310.686 mi")
-    assert s.clipboard.len() == before + 1u64 && s.clipboard[0].text == "310.686 mi" && s.clipboard[0].from == "Bloodcast"
+    assert s.clipboard.len() == before + 1u64 && s.clipboard[0].text == "310.686 mi" && s.clipboard[0].from == "Pulse"
     s.chance.secret = "hunter2"
     remember_copy(mut s, "hunter2")
     s.paused = true
@@ -1122,7 +1122,7 @@ test "sources can be left out of All and still have their mode" {
     for w in [Switch.Commands, Switch.Snippets, Switch.System] { update(mut s, .Pane(.Flip(w))) }
     assert in_section(s, "Snippets") == "" && in_section(s, "System actions") == ""
     // The way back to the settings stays.
-    assert in_section(s, "Commands") == "All Apps|Open Windows|Menu Items|Bookmarks|Upcoming Events|Recent Projects|Running Processes|Quick Notes|Run a Command|New Note|Bloodcast Settings|Import from a File|Shortcuts & Aliases|Extensions|Bloodcast Guide|About Bloodcast|Reload Your Files"
+    assert in_section(s, "Commands") == "All Apps|Open Windows|Menu Items|Bookmarks|Upcoming Events|Recent Projects|Running Processes|Quick Notes|Run a Command|New Note|Pulse Settings|Import from a File|Shortcuts & Aliases|Extensions|Pulse Guide|About Pulse|Reload Your Files"
     assert in_section(s, "Suggestions") == "Clipboard History|Files|Screenshots|Snippets|Emoji & Symbols|What You Can Type"
     assert s.changed.len() == 3u64 && s.changed[0].0 == "commands" && s.changed[0].1 == "off"
     update(mut s, .SetMode(.Snippets))
@@ -1513,9 +1513,10 @@ test "rows run down to the edge and fade there until the last one, except under 
 test "the palette comes back where it was moved to, whole, on any display" {
     let room = ui.Rect { x: 0.0, y: 0.0, w: 1920.0, h: 1000.0 }
     let usual = palette_place(room, Away {})
-    assert usual.0 == 580.0 && usual.1 == 380.0
+    let usual_y = if this_os() is .Linux { 250.0 } else { 380.0 }
+    assert usual.0 == 580.0 && usual.1 == usual_y
     let there = palette_place(room, Away { right: 120, down: 40 })
-    assert there.0 == 700.0 && there.1 == 340.0
+    assert there.0 == 700.0 && there.1 == usual_y - 40.0
     let back = palette_moved(room, there.0, there.1)
     assert back == Away { right: 120, down: 40 }
     let small = ui.Rect { x: -1280.0, y: 100.0, w: 1280.0, h: 700.0 }
@@ -1529,6 +1530,7 @@ test "the palette comes back where it was moved to, whole, on any display" {
         for moved in [Away {}, Away { right: 0, down: 900 }, Away { right: 0, down: -900 }] {
             let at = palette_place(tight, moved)
             assert at.1 + WIN_H <= 70.0 + h && at.0 >= 0.0 && at.0 + WIN_W <= 1024.0
+            assert if h >= WIN_H { at.1 >= 70.0 } else { at.1 + WIN_H == 70.0 + h }
         }
     }
 }

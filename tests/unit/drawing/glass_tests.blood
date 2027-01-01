@@ -59,6 +59,12 @@ test "the settings window is light or dark after the desktop, unless the user sa
     assert !pane_light(s)
     s.pane.light = true
     assert pane_light(s)
+    // Linux follows the desktop even if an old appearance setting is present.
+    update(mut s, .Pane(.Appear("dark")))
+    assert pane_light(s)
+    s.os = .Mac
+    s.prefs.appearance = "auto"
+    s.changed = []
     update(mut s, .Pane(.Appear("dark")))
     assert !pane_light(s) && s.changed == [("appearance", "dark")]
     s.pane.light = false
@@ -141,21 +147,39 @@ test "a switch follows the pointer, and turns where it is let go" {
     assert s.prefs.menu_bar == on
 }
 
+/// Exercise the shared slider independently of the desktop-managed Appearance page.
+priv fn draw_glass_slider(s: State, mut v: ui.View<Msg>) {
+    v.stack("test_slider", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+        slider_control(mut v, s, tones(s), "glass", "See-through glass", s.prefs.glass, 170.0)
+    }
+}
+
+priv fn send_glass_slider(mut s: State, mut w: ui.Scene<Msg>, e: ui.Input) {
+    w.input_with(mut s, e, draw_glass_slider, on_msg)
+    let sh = ui.FakeShell {}
+    w.invalidate()
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw_glass_slider)
+}
+
 test "the glass follows its slider, which is saved once" {
     let s = pane_on(.Appearance)
     assert scrim_alpha(s) == 0.8
-    let w = pane_scene(mut s)
-    let r = control_at(w, s, 0u64, "glass", "glass")
+    let w = ui.Scene.open<Msg>(2048u64, SETTINGS_W, SETTINGS_H)
+    w.prefer(.Instant)
+    let sh = ui.FakeShell {}
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw_glass_slider)
+    let r = w.rect_of(ui.key("test_slider").child("glass")) ?? ui.Rect.zero()
+    assert r.w == 170.0 && r.h == SLIDER_H
     let y = r.y + 12.0
     let made = s.rows
-    send_pane(mut s, mut w, .Down { x: r.x + 47.5, y })
-    for i in 0..60u64 { send_pane(mut s, mut w, .Move { x: r.x + 25.0 + i.to_f32(), y }) }
-    send_pane(mut s, mut w, .Move { x: r.x + 85.0, y })
+    send_glass_slider(mut s, mut w, .Down { x: r.x + 47.5, y })
+    for i in 0..60u64 { send_glass_slider(mut s, mut w, .Move { x: r.x + 25.0 + i.to_f32(), y }) }
+    send_glass_slider(mut s, mut w, .Move { x: r.x + 85.0, y })
     // However far it is dragged, the results are not made again.
     assert s.rows == made
     assert slid(s, "glass", s.prefs.glass) == 50 && s.prefs.glass == 25 && scrim_alpha(s) == 0.6 && settings_glass(s).tint_alpha == 0.6 && s.changed.len() == 0u64
-    send_pane(mut s, mut w, .Move { x: r.x + 500.0, y })
-    send_pane(mut s, mut w, .Up { x: r.x + 500.0, y })
+    send_glass_slider(mut s, mut w, .Move { x: r.x + 500.0, y })
+    send_glass_slider(mut s, mut w, .Up { x: r.x + 500.0, y })
     assert s.prefs.glass == 100 && s.changed == [("glass", "100")]
     s.more_contrast = true
     assert scrim_alpha(s) > 0.9
@@ -330,9 +354,9 @@ test "the look on Linux is in the settings file, and only there" {
     p = parse_prefs("glass = 101\nappearance = pink\n", mut bad)
     assert bad.len() == 2u64 && p.glass == 25 && p.appearance == "auto"
     let s = pane_on(.Appearance)
-    assert form(s).contains("slide\tglass\t25") && form(s).contains("C\tpick\tappearance\tauto")
+    assert form(s).contains("Omarchy theme") && !form(s).contains("C\tpick\tappearance")
     s.os = .Mac
-    assert !form(s).contains("\tglass\t")
+    assert !form(s).contains("\tglass\t") && form(s).contains("C\tpick\tappearance\tauto")
 }
 
 test "the search window is light or dark as the user chose, or as the system is" {
