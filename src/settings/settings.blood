@@ -148,6 +148,7 @@ pub struct Pane {
     /// The same for the words of the search on a Mac, which change only once they have faded.
     pub words_light: Option<bool> = .None
     /// The color that the user chose for the system, or 0 for none. Ask `accent_of`.
+    pub pulse_red: u32 = 0xf7768e
     pub foreground: u32 = 0xa9b1d6
     pub selection: u32 = 0x292e42
     pub background: u32 = 0x1a1b26

@@ -328,7 +328,9 @@ fn PaletteWindow.dress(mut p: PaletteWindow, mut s: State) needs { ui.WindowHost
         let fg = Native.palette(1u64).to_u32()
         let sel = Native.palette(2u64).to_u32()
         let bg = Native.palette(0u64).to_u32()
-        if fg != s.pane.foreground || sel != s.pane.selection || bg != s.pane.background {
+        let red = Native.palette(5u64).to_u32()
+        if red != s.pane.pulse_red || fg != s.pane.foreground || sel != s.pane.selection || bg != s.pane.background {
+            s.pane.pulse_red = red
             s.pane.foreground = fg
             s.pane.selection = sel
             s.pane.background = bg

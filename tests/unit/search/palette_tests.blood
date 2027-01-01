@@ -2218,3 +2218,22 @@ test "Pulse drafts preserve literal input and never run it" {
     let tools = linux_system(Desk { tools: ["omarchy-menu", "pulse-tools"] })
     assert tools.any(|e| e.command == "pulse-tools appearance.theme")
 }
+
+test "Linux launcher tools sit outside search and open a reviewed chat draft" {
+    let s = State { os: .Linux, quick_chat: true }
+    update(mut s, .SetQuery("12 * 48"))
+    let w = drawn(s)
+    let head = main_id().child("header")
+    let field = w.rect_of(search_id()) ?? ui.Rect.zero()
+    let group = head.child("tools")
+    let mark = w.rect_of(head.child("brand")) ?? ui.Rect.zero()
+    assert mark.w > 0.0 && mark.x + mark.w < field.x && field.w > 250.0
+    for name in ["message-circle", "sliders", "cross"] {
+        let r = w.rect_of(group.child(name)) ?? ui.Rect.zero()
+        assert r.w >= 32.0 && r.x > field.x + field.w && r.x + r.w <= WIN_W
+        assert !palette_grip(s, w, r.x + 16.0, r.y + 16.0)
+    }
+    let chat = w.rect_of(group.child("message-circle")) ?? ui.Rect.zero()
+    click(mut s, chat.x + 16.0, chat.y + 16.0)
+    assert s.action == Action.Compose { route: 0u64, text: "12 * 48" }
+}

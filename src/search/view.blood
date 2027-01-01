@@ -340,6 +340,7 @@ fn palette_grip(s: State, w: ui.Scene<Msg>, x: f32, y: f32) -> bool {
     if (s.menu.open && !s.menu.drops) || x < 0.0 || x >= WIN_W || y < 0.0 || y >= WIN_H { return false }
     if s.setup.on { return y < HEADER_H }
     if y < HEADER_H {
+        if launcher_tools(s) && within(w, main_id().child("header").child("tools"), x, y) { return false }
         let row = main_id().child("header").child("search_row")
         // Without a text in it, the field has nothing to select either.
         if (s.query.len() > 0u64 || s.composing) && within(w, search_id(), x, y) { return false }
@@ -677,8 +678,44 @@ priv fn field_keys(s: State, mut v: ui.View<Msg>) {
     }
 }
 
-/// Draw the whole palette from `s`: a translucent glass panel with a borderless search field, icon rows and
-/// a sheet beside texts. It is all greys, so that nothing pulls the eye from the results.
+// The Linux palette pairs the search field with the same controls as Quick Chat.
+fn launcher_tools(s: State) -> bool { s.os is .Linux }
+
+const BRAND_W: f32 = 80.0
+const TOOL_GROUP_W: f32 = 108.0
+const TOOL_GAP: f32 = 12.0
+const SEARCH_PAD: f32 = 10.0
+
+fn tool_glyph(name: str, s: State) -> ArtSpec {
+    ArtSpec { size: 18.0, ..glyph(name, 16.0, s.pane.foreground) }
+}
+
+priv fn brand(mut v: ui.View<Msg>, s: State, k: Inks, bg: ui.Color) {
+    let red = ui.Color.from_rgb(s.pane.pulse_red, 1.0)
+    let disc = v.style(ui.Style { radius: 13.5, bg: .Some(ui.Color.mix_srgb(bg, red, 0.15)) })
+    v.row("brand", ui.Box { w: .Fixed { pt: BRAND_W }, h: .Fill, gap: 8.0, align: .Center }) { mut v =>
+        v.row("mark", ui.Box { w: .Fixed { pt: 27.0 }, h: .Fixed { pt: 27.0 }, align: .Center, justify: .Center, style: disc }) { mut v =>
+            v.canvas_static_styled("pulse_${s.pane.pulse_red}", ui.Size { w: 21.0, h: 21.0 }, ui.StyleId.none()) { mut c => pulse_trace(mut c, red) }
+        }
+        v.text("name", "Pulse", v.style(ui.Style { color: .Some(k.ink), font: ui.Font.sized(14.0, TYPE_LABEL) }))
+    }
+}
+
+priv fn header_tools(mut v: ui.View<Msg>, s: State, panel: ui.Color) {
+    let group = v.style(ui.Style { radius: 10.0, bg: .Some(panel) })
+    let button = v.style(ui.Style { radius: 7.0, hover_bg: .Some(ui.Color.from_rgb(s.pane.selection, 1.0)), pressed_bg: .Some(press_ink(ground(s))) })
+    v.row("tools", ui.Box { w: .Fixed { pt: TOOL_GROUP_W }, h: .Fixed { pt: 36.0 }, align: .Center, justify: .Center, gap: 2.0, style: group }) { mut v =>
+        for item in [("message-circle", "Ask Pulse", Msg.AskPulse), ("sliders", "Settings", .OpenSettings), ("cross", "Hide Pulse", .Hide)] {
+            v.row(item.0, ui.Box { w: .Fixed { pt: 32.0 }, h: .Fixed { pt: 32.0 }, align: .Center, justify: .Center, style: button }) { mut v =>
+                v.on_click(item.2.clone())
+                v.describe(0u8, s.tongue.say(item.1))
+                icon(mut v, s, "icon", tool_glyph(item.0, s), ui.StyleId.none())
+            }
+        }
+    }
+}
+
+/// Draw the palette, including the optional preview sheet.
 fn draw(s: State, mut v: ui.View<Msg>) {
     let (melted, open) = unfolding(mut v, s)
     if s.setup.on {
@@ -705,7 +742,12 @@ fn draw(s: State, mut v: ui.View<Msg>) {
     let linux = s.os is .Linux
     let scrim = if s.native_glass || linux { clear } else if k.light { ui.Color.srgb(248u8, 247u8, 248u8, scrim_alpha(s)) } else { ui.Color.srgb(14u8, 11u8, 11u8, scrim_alpha(s)) }
     let root_st = v.style(ui.Style { bg: .Some(scrim) })
-    let field_font = ui.Font.sized(20.0, TYPE_TEXT)
+    let tools = launcher_tools(s)
+    let bg = ui.Color.from_rgb(s.pane.background, 1.0)
+    let panel = ui.Color.mix_srgb(bg, k.ink, 0.05)
+    let outline = ui.Color.mix_srgb(panel, ui.Color.from_rgb(accent_of(s), 1.0), 0.37)
+    let search_st = if tools { v.style(ui.Style { radius: 11.0, border_w: 1.0, border: .Some(outline), bg: .Some(panel) }) } else { ui.StyleId.none() }
+    let field_font = ui.Font.sized(if tools { 16.0 } else { 20.0 }, TYPE_TEXT)
     let field_st = v.style(ui.Style {
         bg: .Some(clear)
         hover_bg: .Some(clear)
@@ -725,8 +767,10 @@ fn draw(s: State, mut v: ui.View<Msg>) {
         window_keys(s, mut v)
 
         v.col("main", ui.Box { w: .Fill, h: .Fill }) { mut v =>
-            v.col("header", ui.Box { w: .Fill, h: .Hug, pad: ui.Insets { left: INSET - LEAD_OUT, right: INSET + beside_bar(s), top: 4.0, bottom: 4.0 } }) { mut v =>
-                v.row("search_row", ui.Box { w: .Fill, h: .Fixed { pt: HEADER_H - 8.0 }, align: .Center, gap: 10.0 }) { mut v =>
+            let pad = if tools { ui.Insets { left: 14.0, right: 10.0 } } else { ui.Insets { left: INSET - LEAD_OUT, right: INSET + beside_bar(s) } }
+            v.row("header", ui.Box { w: .Fill, h: .Fixed { pt: HEADER_H }, align: .Center, gap: if tools { TOOL_GAP } else { 0.0 }, pad }) { mut v =>
+                if tools { brand(mut v, s, k, bg) }
+                v.row("search_row", ui.Box { w: .Fill, h: .Fixed { pt: if tools { 40.0 } else { HEADER_H - 8.0 } }, align: .Center, gap: 10.0, style: search_st, pad: if tools { ui.Insets.xy(SEARCH_PAD, 0.0) } else { ui.Insets.zero() } }) { mut v =>
                     draw_ending(mut v, s, field_font, k.hint)
                     draw_lead(s, mut v, press_st)
                     search_field(mut v, s, field_font, field_spec)
@@ -734,6 +778,7 @@ fn draw(s: State, mut v: ui.View<Msg>) {
                     draw_view_hint(s, mut v, quiet_font, k.quiet)
                     draw_filter(s, mut v)
                 }
+                if tools { header_tools(mut v, s, panel) }
             }
             if asks_long(s) { draw_long(mut v, s, view_st) } else if coming(s) || is_bar(s) {
                 // A bar shows nothing else, or Spotlight or the app answers in a moment. Words that flash by would only be in the way.

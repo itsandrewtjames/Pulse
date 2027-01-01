@@ -818,6 +818,11 @@ fn page_tile(mut v: ui.View<Msg>, s: State, t: Tones, p: Page, on: bool) {
 /// `x` on the grid of 16, seen from the other side when the window is turned round.
 priv fn facing(right: bool, x: f32) -> f32 { if right { 16.0 - x } else { x } }
 
+/// The same trace as Quick Chat's mark, on a 32-unit grid.
+fn pulse_trace(mut c: ui.canvas.Ctx, ink: ui.Color) {
+    path(mut c, 21.0 / 32.0, pen(1.5, ink), [3.0, 16.0, 9.0, 16.0, 13.0, 7.0, 19.0, 25.0, 23.0, 16.0, 29.0, 16.0])
+}
+
 /// The sign of a page on a grid of 16. What is cut out of it has the color of the tile.
 priv fn page_sign(mut c: ui.canvas.Ctx, p: Page, k: f32, ink: ui.Color, back: ui.Color, right: bool) {
     let turn = 2.0 * std.f32.PI
