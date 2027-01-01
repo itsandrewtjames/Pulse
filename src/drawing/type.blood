@@ -16,8 +16,18 @@ pub const TYPE_KEY: u8 = 21u8
 /// The name of Bloodcast and the number of a version, on their own pages.
 pub const TYPE_NAME: u8 = 22u8
 
-/// Give the window these letters, again after another language was chosen. Linux has its own for them already.
+/// Give the window these letters, again after another language was chosen.
 fn set_type(mut sh: ui.Window, os: Os) needs { ui.WindowHost } {
-    if os is .Linux { return }
+    if os is .Linux {
+        // Register proportional UI faces without changing the terminal's monospace face.
+        for face in TYPE_TEXT..TYPE_NAME + 1u8 {
+            let weight = if face == TYPE_TITLE || face == TYPE_KEY { 1u8 } else if face == TYPE_LABEL || face == TYPE_LARGE { 2u8 } else if face == TYPE_NAME { 3u8 } else { 0u8 }
+            if sh.font(face, "Inter", weight) { continue }
+            if sh.font(face, "Noto Sans", weight) { continue }
+            if sh.font(face, "Liberation Sans", weight) { continue }
+            let _ = sh.font(face, "DejaVu Sans", weight)
+        }
+        return
+    }
     for face in TYPE_TEXT..TYPE_NAME + 1u8 { let _ = sh.font(face, "Bloodcast ${face - TYPE_TEXT}", 0u8) }
 }
