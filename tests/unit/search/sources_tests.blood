@@ -94,7 +94,7 @@ test "an address is a web address, another link or a path" {
     }
     for t in ["~", "~/My Folder", "/Applications"] { assert own_address(t).kind == "app" && own_address(t).bad == "" }
     for t in ["", "github", "two words", "see example.com"] { assert own_address(t).bad.starts_with("Type a web address") }
-    assert own_address("https://a.example/{browser-tab}").bad == "Bloodcast can’t fill in {browser-tab}"
+    assert own_address("https://a.example/{browser-tab}").bad == "Pulse can’t fill in {browser-tab}"
 }
 
 test "a new link gets a line of its own, whatever the file ends with" {

@@ -228,7 +228,7 @@ test "the shortcut of something that is gone says so" {
 
 test "a shortcut in use is told by the name of what it opens" {
     let s = bound()
-    assert shortcut_owner(s, "option+space", DISCORD) == "Bloodcast"
+    assert shortcut_owner(s, "option+space", DISCORD) == "Pulse"
     assert shortcut_owner(s, "shift+cmd+v", DISCORD) == "Clipboard History"
     assert shortcut_owner(s, "shift+cmd+v", "view:clipboard") == ""
     assert shortcut_owner(s, "ctrl+option+t", "") == "Empty Trash" && shortcut_owner(s, "option+space", "") == ""

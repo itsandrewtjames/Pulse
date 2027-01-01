@@ -12,13 +12,15 @@ test "apps, actions and panes are found by what else people call them, and what 
         ("imessage", "Messages"), ("notepad", "TextEdit"), ("preferences", "System Settings"), ("task manager", "Running Processes")
         ("lock mac", "Lock Screen"), ("quicklink", "New Link"), ("open music", "Music"), ("Launch  Text Edit app", "TextEdit"), ("messages app", "Messages")
         ("set", "System Settings"), ("me", "Messages"), ("book", "Books"), ("music", "Music"), ("volume", "Volume Up"), ("volume 50", "Set Volume to 50%")
-        ("bigger", "Make Larger"), ("fullscreen", "Toggle Full Screen"), ("next monitor", "Next Display"), ("help", "What You Can Type"), ("?", "What You Can Type"), ("manual", "Bloodcast Guide"), ("night mode", "Toggle Dark Mode"), ("quicklinks", "New Link"), ("check for updates", "About Bloodcast"), ("version", "About Bloodcast"), ("hotkeys", "Shortcuts & Aliases"), ("bloodcast", "Bloodcast Settings")
-        ("clear", "Clear Clipboard History"), ("clear clipboard", "Clear Clipboard History"), ("quit bloodcast", "Quit Bloodcast"), ("raycast", "Import from a File"), ("copy", "Clipboard History"), ("coffee", "Keep Awake")
+        ("bigger", "Make Larger"), ("fullscreen", "Toggle Full Screen"), ("next monitor", "Next Display"), ("help", "What You Can Type"), ("?", "What You Can Type"), ("manual", "Pulse Guide"), ("night mode", "Toggle Dark Mode"), ("quicklinks", "New Link"), ("check for updates", "About Pulse"), ("version", "About Pulse"), ("hotkeys", "Shortcuts & Aliases"), ("pulse", "Pulse Settings")
+        ("clear", "Clear Clipboard History"), ("clear clipboard", "Clear Clipboard History"), ("quit pulse", "Quit Pulse"), ("raycast", "Import from a File"), ("copy", "Clipboard History"), ("coffee", "Keep Awake")
     ]
+    let wrong = ""
     for w in wanted {
         update(mut s, .SetQuery(w.0.clone()))
-        assert s.results[0].title == w.1
+        if s.results.len() == 0u64 { wrong.push("${w.0}: no result\n") } else if s.results[0].title != w.1 { wrong.push("${w.0}: ${s.results[0].title}\n") }
     }
+    assert wrong == ""
     // Letters that are only scattered over a name count as long as nothing else fits.
     update(mut s, .SetQuery("cntr"))
     assert s.results.any(|r| r.title == "Control Center")
@@ -129,4 +131,13 @@ test "a color is picked only where the desktop lets apps do that" {
     s.windows.powers = CAN_MOVE | CAN_LIST | CAN_MINIMIZE | CAN_QUIT
     rebuild(mut s)
     assert !finds(s, "Pick Color")
+}
+
+test "Omarchy settings do not hide desktop actions or offer another desktop's switch" {
+    let gnome = linux_system(Desk { names: "gnome", wayland: true, tools: ["omarchy-menu", "gsettings"] })
+    assert command_of(gnome, "Toggle Dark Mode").len() > 0u64
+    assert command_of(gnome, "Omarchy Themes").len() > 0u64
+    let hyprland = linux_system(Desk { names: "hyprland", wayland: true, tools: ["omarchy-menu", "gsettings"] })
+    assert command_of(hyprland, "Toggle Dark Mode") == ""
+    assert command_of(hyprland, "Omarchy Themes").len() > 0u64
 }

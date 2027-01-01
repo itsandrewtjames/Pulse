@@ -50,7 +50,7 @@ test "each kind shows only its own, under its name" {
 
 test "a row is of the kind that it is called" {
     let s = many_kinds()
-    let bit_of = [("source hub", "web"), ("sort mail", "command"), ("signature", "command"), ("lock screen", "command"), ("bluetooth", "setting"), ("bloodcast settings", "setting"), ("clipboard history", "command")]
+    let bit_of = [("source hub", "web"), ("sort mail", "command"), ("signature", "command"), ("lock screen", "command"), ("bluetooth", "setting"), ("pulse settings", "setting"), ("clipboard history", "command")]
     for (query, only) in bit_of {
         update(mut s, .SetQuery(""))
         update(mut s, .SetQuery(query.clone()))

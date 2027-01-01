@@ -130,7 +130,8 @@ pub fn linux_system(d: Desk) -> Vec<SystemEntry> {
                 _ => "omarchy-menu summon ${route.1}"
             } } })
         }
-    } else if d.is("kde") { offer_switch(mut out, d, dark, "plasma-apply-colorscheme", IS_DARK_KDE, DARK_KDE) } else if !(d.is("xfce") || d.is("mate") || d.is("x-cinnamon") || d.is("lxqt")) { offer_switch(mut out, d, dark, "gsettings", IS_DARK_GNOME, DARK_GNOME) }
+    }
+    if d.is("kde") { offer_switch(mut out, d, dark, "plasma-apply-colorscheme", IS_DARK_KDE, DARK_KDE) } else if d.is_gnome() { offer_switch(mut out, d, dark, "gsettings", IS_DARK_GNOME, DARK_GNOME) }
     if d.tools.contains("omarchy-control") {
         for page in [("Sound", "sound", "Audio output input speakers microphone"), ("Displays", "displays", "Monitors resolution scale"), ("Network", "network", "Wi-Fi Bluetooth connections"), ("Power", "power", "Battery charging"), ("Input", "input", "Mouse keyboard trackpad")] {
             out.push(SystemEntry { name: "${page.0} Settings", words: "Omarchy ${page.2}", symbol: "sliders", command: "omarchy-control open --page ${page.1}" })

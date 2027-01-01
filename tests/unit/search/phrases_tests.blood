@@ -107,7 +107,7 @@ test "an order does what it says, and not the opposite" {
     let wrong = ""
     for (typed, title) in [("turn off sound", "Mute"), ("audio off", "Mute"), ("turn off volume", "Mute"), ("turn on the sound", "Unmute"), ("turn off mute", "Unmute"), ("mic off", "Turn Microphone Off"), ("wifi off!", "Turn Wi-Fi Off"), ("wifi disable", "Turn Wi-Fi Off"), ("shut off the wifi now", "Turn Wi-Fi Off"), ("start wifi", "Turn Wi-Fi On")
         ("switch to light mode", "Turn Dark Mode Off"), ("use dark mode", "Turn Dark Mode On"), ("dark on", "Turn Dark Mode On"), ("disable sleep", "Keep Awake for 1 Hour"), ("switch off the computer", "Shut Down"), ("turn off my pc", "Shut Down"), ("turn off the screen", "Sleep Displays"), ("turn off music", "Play or Pause"), ("bt off", "Bluetooth")
-        ("lock my mac", "Lock Screen"), ("restart now", "Restart"), ("empty the bin", "Empty Trash"), ("sleep now", "Sleep"), ("please open safari", "Safari"), ("can you open safari?", "Safari"), ("safari browser", "Safari"), ("calendar app", "Calendar"), ("close", "Quit Bloodcast"), ("show all apps", "All Apps")
+        ("lock my mac", "Lock Screen"), ("restart now", "Restart"), ("empty the bin", "Empty Trash"), ("sleep now", "Sleep"), ("please open safari", "Safari"), ("can you open safari?", "Safari"), ("safari browser", "Safari"), ("calendar app", "Calendar"), ("close", "Quit Pulse"), ("show all apps", "All Apps")
         ("max volume", "Set Volume to 100%"), ("half volume", "Set Volume to 50%"), ("volume: 30", "Set Volume to 30%"), ("turn volume down to 30", "Set Volume to 30%"), ("increase volume", "Volume Up"), ("turn down the volume", "Volume Down")] {
         if leading_title(typed) != title { wrong.push("$typed: ${leading_title(typed)}\n") }
     }
@@ -117,7 +117,7 @@ test "an order does what it says, and not the opposite" {
 
 test "a page of the settings is found with the word settings" {
     let wrong = ""
-    for (typed, title) in [("wifi settings", "Wi-Fi"), ("settings wifi", "Wi-Fi"), ("open bluetooth settings", "Bluetooth"), ("keyboard settings", "Keyboard"), ("display settings", "Displays"), ("network preferences", "Network"), ("dock settings", "Desktop & Dock"), ("lock screen settings", "Lock Screen Settings"), ("date and time", "Date & Time"), ("change wallpaper", "Wallpaper"), ("add printer", "Printers & Scanners"), ("bloodcast settings", "Bloodcast Settings")] {
+    for (typed, title) in [("wifi settings", "Wi-Fi"), ("settings wifi", "Wi-Fi"), ("open bluetooth settings", "Bluetooth"), ("keyboard settings", "Keyboard"), ("display settings", "Displays"), ("network preferences", "Network"), ("dock settings", "Desktop & Dock"), ("lock screen settings", "Lock Screen Settings"), ("date and time", "Date & Time"), ("change wallpaper", "Wallpaper"), ("add printer", "Printers & Scanners"), ("pulse settings", "Pulse Settings")] {
         if leading_title(typed) != title { wrong.push("$typed: ${leading_title(typed)}\n") }
     }
     assert wrong == ""

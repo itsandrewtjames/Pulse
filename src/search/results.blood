@@ -391,7 +391,7 @@ priv fn command_words(kind: str) -> str {
         "notes" => "Pulse, Memo Jot Write Down Scratchpad"
         "new-note" => "Create Add Save Write Jot, Quick Note, Memo"
         "new-snippet" => "Create Add Save"
-        "new-link" => "Create Add Save, Quicklinks, Quick Link"
+        "new-link" => "Quicklink, Quicklinks, Quick Link, Create Add Save"
         "new-script" => "Create Add Save, Script Commands, Shell Bash Python"
         "settings" => "Pulse, Preferences Prefs Options"
         "shortcuts" => "Pulse, Hotkeys Keyboard, Global Shortcuts, Settings"

@@ -19,7 +19,7 @@ test "the icon's menu shows the shortcut that is set" {
     assert menu_key("banana") == (32u64, 4u64)
     let s = State {}
     s.prefs.hotkey = "cmd+shift+k"
-    assert icon_rows(s).starts_with("1\t107\t3\tOpen Bloodcast\n")
+    assert icon_rows(s).starts_with("1\t107\t3\tOpen Pulse\n")
 }
 
 test "menu choices show the palette whatever it does now" {
