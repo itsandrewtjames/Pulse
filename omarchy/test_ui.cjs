@@ -75,6 +75,14 @@ const assets = {
       ["user", "assistant", "user"],
     );
     await receive({ reply: "ok" });
+    for (const width of [800, 390]) {
+      await page.setViewportSize({ width, height: 574 });
+      const prompt = await page.locator(".user-text").last().boundingBox();
+      const answer = await page.locator(".markdown").last().boundingBox();
+      assert(prompt.x > width / 2 && answer.x < width / 2);
+      assert(await page.locator("#main").evaluate(el => el.scrollWidth <= el.clientWidth));
+    }
+    await page.setViewportSize({ width: 800, height: 574 });
     await page.click("#new");
     await page.click("#private");
     await enter("private fixture");

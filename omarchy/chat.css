@@ -123,10 +123,27 @@ article:last-child { margin-bottom: 0; }
 .message-head { gap: 8px; margin-bottom: 5px; font-size: .94rem; font-weight: 600; color: var(--ink); }
 .message-head svg { width: 24px; height: 24px; padding: 4px; border-radius: 50%; color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, var(--background)); }
 article[data-role=assistant] .message-head svg { background: color-mix(in srgb, var(--red) 15%, var(--background)); color: var(--red); }
-article > :not(.message-head) { margin-left: 32px; }
-article .message-actions { margin-left: 26px; }
-@media(max-width:510px) { article > :not(.message-head) { margin-left: 0; } }
-.user-text { white-space: pre-wrap; color: var(--bright_foreground); }
+article[data-role=assistant] > :not(.message-head) { margin-left: 32px; }
+article[data-role=assistant] .message-actions { margin-left: 26px; }
+article[data-role=user] { max-width: 80%; margin-left: auto; text-align: right; }
+article[data-role=user] .message-head { flex-direction: row-reverse; }
+article[data-role=user] .message-actions { justify-content: flex-end; }
+article[data-role=user] .message-actions button { max-width: 100%; }
+.user-text {
+  width: fit-content;
+  max-width: 100%;
+  margin-left: auto;
+  padding: 9px 14px;
+  border-radius: 13px 4px 13px 13px;
+  background: color-mix(in srgb, var(--accent) 14%, var(--panel));
+  color: var(--bright_foreground);
+  white-space: pre-wrap;
+  text-align: start;
+}
+@media (max-width: 510px) {
+  article[data-role=assistant] > :not(.message-head) { margin-left: 0; }
+  article[data-role=user] { max-width: 92%; }
+}
 .markdown { color: var(--ink); line-height: 1.65; }
 .markdown a { color: var(--accent); text-underline-offset: 3px; }
 .markdown > :first-child { margin-top: 0; }
