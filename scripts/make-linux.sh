@@ -114,7 +114,7 @@ Installed-Size: $(du -sk "$ROOT" | cut -f1)
 Section: utils
 Priority: optional
 Homepage: https://github.com/ChloeVPin/Bloodcast
-Depends: libc6 (>= 2.34), libdbus-1-3, libegl1, libfontconfig1, libfreetype6, libgles2, libharfbuzz0b, libwayland-client0 (>= 1.20), libwayland-cursor0, libwayland-egl1, libx11-6, libxcb1, libxext6, libxkbcommon0
+Depends: libc6 (>= 2.34), libdbus-1-3, libegl1, libfontconfig1, libfreetype6, libgles2, libharfbuzz0b, libvterm0, libwayland-client0 (>= 1.20), libwayland-cursor0, libwayland-egl1, libx11-6, libxcb1, libxext6, libxkbcommon0
 Recommends: fonts-noto-color-emoji, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, libcairo2, libgl1-mesa-dri, libxkbcommon-x11-0, libcurl4t64 | libcurl4 | libcurl3t64-gnutls | libcurl3-gnutls, libgdk-pixbuf-2.0-0, libgstreamer-plugins-base1.0-0, librsvg2-2, tesseract-ocr, xdg-desktop-portal
 Suggests: fonts-noto-cjk, fonts-noto-core, libthai0, wordnet
 Description: $SUMMARY
