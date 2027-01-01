@@ -528,7 +528,7 @@ static void put_run(Pen *p, const TextRun *r, const BloodcastFrame *f, float sca
     }
     if (!is_finite(clip)) return;
     // Letters of other scripts reach further up and down than the line, which has the height of the first font.
-    float over = (float)r->size_milli / 1000.0f * 0.45f * p->zoom_y;
+    float over = (float)r->size_milli / 64.0f * 0.45f * p->zoom_y;
     Box box = {r->rect.x + sx, r->rect.y + sy - over, r->rect.x + sx + r->rect.z, r->rect.y + sy + r->rect.w + over};
     if (is_box(clip)) box = (Box){fmaxf(box.x0, clip.x), fmaxf(box.y0, clip.y), fminf(box.x1, clip.x + clip.z), fminf(box.y1, clip.y + clip.w)};
     if (box.x1 - box.x0 <= 0.5f || box.y1 - box.y0 <= 0.5f) return;
@@ -551,7 +551,7 @@ static void put_run(Pen *p, const TextRun *r, const BloodcastFrame *f, float sca
         p->loose = 1.0f;
     }
     const uint8_t *s = f->text + r->byte_off;
-    if (!(r->align & RUN_TRIM_CAP) && rest.rect.w > (float)r->size_milli / 16.0f * 2.2f) put_wrapped(p, &rest, s, scale, &m);
+    if (!(r->align & RUN_TRIM_CAP) && rest.rect.w > (float)r->size_milli / 64.0f * 2.2f) put_wrapped(p, &rest, s, scale, &m);
     else put_line(p, &rest, s, scale, &m);
 }
 
@@ -1275,7 +1275,7 @@ void bloodcast_gpu_prepare(BloodcastGpuKind kind, void *display) {
         const TriInst tri = {.a = {20.0f, 60.0f}, .b = {40.0f, 60.0f}, .c = {20.0f, 80.0f}, .ink_a = ink, .ink_b = ink, .ink_c = ink, .meta = {NO_CLIP}};
         const StrokeInst stroke = {.ctrl = {20.0f, 60.0f, 40.0f, 60.0f}, .end_w = {60.0f, 80.0f, 2.0f}, .ink = ink, .meta = {NO_CLIP}};
         const ImageInst pictures[] = {{.rect = box, .uv = whole, .tint = ink, .image = images[0]}, {.rect = box, .uv = whole, .tint = ink, .image = images[1]}};
-        const TextRun run = {.rect = {20.0f, 100.0f, 200.0f, 20.0f}, .byte_len = 9, .size_milli = 13 * 16, .rgba = {255, 255, 255, 255}};
+        const TextRun run = {.rect = {20.0f, 100.0f, 200.0f, 20.0f}, .byte_len = 9, .size_milli = 13 * 64, .rgba = {255, 255, 255, 255}};
         const BloodcastFrame f = {quads, 2, &tri, 1, &run, 1, (const uint8_t *)"Bloodcast", 9, &stroke, 1, pictures, 2, NULL, 0};
         BloodcastLook look = {.panel_radius = 20.0f, .scrim = {0.0f, 0.0f, 0.0f, 0.5f}, .backdrop = true, .fade = {.whole = 40.0f, .wide = 240.0f}};
         bloodcast_gpu_look(g, &look);

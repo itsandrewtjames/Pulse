@@ -72,7 +72,7 @@ void bloodcast_show_large(const uint8_t *bytes, size_t len) {
 #define WIDEST 480
 #define FROM_BOTTOM 80
 #define FACE 1 // medium
-#define SIZE_16 (13 * 16)
+#define SIZE_64 (13 * 64)
 
 typedef struct { int32_t w, h; uint32_t *argb; } Picture; // premultiplied
 
@@ -152,7 +152,7 @@ static Picture draw_large(const char *text, float scale) {
     int n = 0;
     uint32_t size = 0;
     for (size_t i = 0; i < sizeof sizes / sizeof *sizes && !n; i++) {
-        size = sizes[i] * 16;
+        size = sizes[i] * 64;
         if (!bloodcast_text_font(FACE, size, scale, &m)) return (Picture){};
         n = rows_at(text, size, scale, rows);
         if ((float)n * m.line > LARGE_DOWN * scale) n = 0;
@@ -191,12 +191,12 @@ static Picture draw(const char *text, float scale) {
     float width = 0, room = WIDEST * scale;
     FontMetrics m;
     Shaped *all = NULL, dots = {};
-    if (!bloodcast_text_font(FACE, SIZE_16, scale, &m)) return (Picture){};
-    const Shaped *made = bloodcast_text_shape(FACE, SIZE_16, scale, (const uint8_t *)text, (uint32_t)strlen(text), &count, &width);
+    if (!bloodcast_text_font(FACE, SIZE_64, scale, &m)) return (Picture){};
+    const Shaped *made = bloodcast_text_shape(FACE, SIZE_64, scale, (const uint8_t *)text, (uint32_t)strlen(text), &count, &width);
     if (made && count) all = malloc(count * sizeof *all);
     if (!all) return (Picture){};
     memcpy(all, made, count * sizeof *all);
-    bool cut = width > room && bloodcast_text_ellipsis(FACE, SIZE_16, scale, &dots);
+    bool cut = width > room && bloodcast_text_ellipsis(FACE, SIZE_64, scale, &dots);
     while (cut && count && width + dots.adv > room) width -= all[--count].adv;
     if (cut) width += dots.adv;
     Picture p = { (int32_t)ceilf(width + 2 * ACROSS * scale), (int32_t)ceilf(m.line + 2 * DOWN * scale), NULL };

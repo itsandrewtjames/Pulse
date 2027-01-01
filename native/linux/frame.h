@@ -58,7 +58,7 @@ typedef struct {
     F4 clip;
     uint32_t byte_off;
     uint32_t byte_len;
-    uint16_t size_milli;
+    uint16_t size_milli; // 1/64 of a point, as encoded by Blood.
     uint8_t face;
     uint8_t align;
     uint8_t rgba[4];

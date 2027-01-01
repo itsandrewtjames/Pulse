@@ -39,7 +39,7 @@ void bloodcast_guide_picture(uint64_t image, uint64_t wide, uint64_t tall, uint6
 static NSFont *font_for(int face, CGFloat pt) {
     static NSCache *kept;
     if (!kept) kept = [NSCache new];
-    NSNumber *key = @(face * 100000 + (int)(pt * 16));
+    NSNumber *key = @(face * 100000 + (int)(pt * 64));
     NSFont *f = [kept objectForKey:key];
     if (!f) {
         const CGFloat weight = (const CGFloat[]){ NSFontWeightRegular, NSFontWeightMedium, NSFontWeightSemibold, NSFontWeightBold }[face & 3];
@@ -231,7 +231,7 @@ void bloodcast_guide_frame(uint64_t window, float width, const float *rects, siz
             if (p[47] < 8 || !len || (size_t)from + len > text_len) continue;
             NSString *said = [[NSString alloc] initWithBytes:text + from length:len encoding:NSUTF8StringEncoding];
             if (![said stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].length) continue;
-            const CGFloat pt = size / 16.0;
+            const CGFloat pt = size / 64.0;
             const CGRect box = CGRectMake(f[0] + shift[0], f[1] + shift[1], f[2], f[3]);
             Thing t = { .room = room_for(g, button, box, true), .centered = (p[43] & 3) == 1 };
             letters_in(&t, said, font_for(p[42], pt), box, p[43] & 3, (p[43] & 4) ? f[1] + (f[3] + font_for(p[42], pt).capHeight) / 2 : NAN, f[3] > pt * 2.2);

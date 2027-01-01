@@ -290,22 +290,22 @@ static int32_t font_at(int32_t file, uint32_t px_4, float pt) {
     return spare;
 }
 
-static uint32_t quarter_pixels(uint32_t size_16, float scale) {
-    float pt = fmaxf(size_16 / 16.0f, 6.0f);
+static uint32_t quarter_pixels(uint32_t size_64, float scale) {
+    float pt = fmaxf(size_64 / 64.0f, 6.0f);
     float q = roundf(pt * scale * 4.0f);
     return q < 24.0f ? 24u : q > 4000.0f ? 4000u : (uint32_t)q;
 }
 
-static int32_t font_of(uint32_t face, uint32_t size_16, float scale) {
-    if (size_16 == 0 || !(scale > 0.0f) || !open_libraries()) return -1;
-    return font_at(file_of_face(face), quarter_pixels(size_16, scale), size_16 / 16.0f);
+static int32_t font_of(uint32_t face, uint32_t size_64, float scale) {
+    if (size_64 == 0 || !(scale > 0.0f) || !open_libraries()) return -1;
+    return font_at(file_of_face(face), quarter_pixels(size_64, scale), size_64 / 64.0f);
 }
 
 uint64_t bloodcast_text_key(uint16_t font) { return (uint64_t)g_fonts[font].file << 16 | g_fonts[font].px_4; }
 bool bloodcast_text_large(uint16_t font) { return g_fonts[font].px_4 > 128 * 4 || g_fonts[font].zoom != 1.0f; }
 
-bool bloodcast_text_font(uint32_t face, uint32_t size_16, float scale, FontMetrics *out) {
-    int32_t i = font_of(face, size_16, scale);
+bool bloodcast_text_font(uint32_t face, uint32_t size_64, float scale, FontMetrics *out) {
+    int32_t i = font_of(face, size_64, scale);
     if (i < 0) return false;
     const Font *f = &g_fonts[i];
     *out = (FontMetrics){f->ascent, f->descent, f->line, f->cap};
@@ -569,16 +569,16 @@ bool bloodcast_text_turns(const uint8_t *s, uint32_t len, Runs *runs) {
     return false;
 }
 
-const Shaped *bloodcast_text_shape(uint32_t face, uint32_t size_16, float scale, const uint8_t *s, uint32_t len, uint32_t *count, float *width) {
-    return bloodcast_text_shape_piece(face, size_16, scale, s, len, RUNS_AS_IT_BEGINS, count, width);
+const Shaped *bloodcast_text_shape(uint32_t face, uint32_t size_64, float scale, const uint8_t *s, uint32_t len, uint32_t *count, float *width) {
+    return bloodcast_text_shape_piece(face, size_64, scale, s, len, RUNS_AS_IT_BEGINS, count, width);
 }
 
-const Shaped *bloodcast_text_shape_piece(uint32_t face, uint32_t size_16, float scale, const uint8_t *s, uint32_t len, Runs runs, uint32_t *count, float *width) {
+const Shaped *bloodcast_text_shape_piece(uint32_t face, uint32_t size_64, float scale, const uint8_t *s, uint32_t len, Runs runs, uint32_t *count, float *width) {
     *count = 0;
     *width = 0.0f;
     if (!s || len == 0 || len > 1u << 24) return NULL;
     if (open_libraries()) follow_language();
-    int32_t own = font_of(face, size_16, scale);
+    int32_t own = font_of(face, size_64, scale);
     if (own < 0) return NULL;
     uint32_t px_4 = g_fonts[own].px_4;
     Line *line = NULL;
@@ -628,7 +628,7 @@ const Shaped *bloodcast_text_shape_piece(uint32_t face, uint32_t size_16, float 
         else if (then == 0xFE0F && has_letter(picture_file(), u)) file = picture_file();
         else if (u > 126 && !is_silent(u) && !p_FT_Get_Char_Index(g_fonts[own].ft, u)) file = file_with(u, face);
         if (file >= 0) {
-            int32_t other = font_at(file, px_4, size_16 / 16.0f);
+            int32_t other = font_at(file, px_4, size_64 / 64.0f);
             if (other >= 0) font = other;
         }
         uint8_t level = turns || line_rtl ? levels[letter++] : 0;
@@ -709,8 +709,8 @@ bool bloodcast_text_breaks(const uint8_t *s, uint32_t len, bool *can) {
     return any || thai;
 }
 
-bool bloodcast_text_ellipsis(uint32_t face, uint32_t size_16, float scale, Shaped *out) {
-    int32_t i = font_of(face, size_16, scale);
+bool bloodcast_text_ellipsis(uint32_t face, uint32_t size_64, float scale, Shaped *out) {
+    int32_t i = font_of(face, size_64, scale);
     if (i < 0) return false;
     Font *f = &g_fonts[i];
     FT_UInt gid = p_FT_Get_Char_Index(f->ft, 0x2026);
@@ -932,7 +932,7 @@ bool bloodcast_text_emoji(const uint8_t *text, uint32_t len, uint32_t px, uint8_
 
 // --- Measuring
 
-static uint32_t sixteenths(float pt) { return pt > 0.0f && pt < 4000.0f ? (uint32_t)lroundf(pt * 16.0f) : 0u; }
+static uint32_t sixty_fourths(float pt) { return pt > 0.0f && pt < 4000.0f ? (uint32_t)lroundf(pt * 64.0f) : 0u; }
 
 // A family by name, or a font file by path, in one of the slots an app can fill.
 bool bloodcast_text_face(uint32_t face, const uint8_t *spec, uint64_t len, uint32_t weight) {
@@ -967,13 +967,13 @@ float bloodcast_text_measure(float scale, const uint8_t *text, uint64_t len, flo
     uint32_t n;
     float w;
     if (len > UINT32_MAX) return 0.0f;
-    bloodcast_text_shape(face, sixteenths(size_pt), scale, text, (uint32_t)len, &n, &w);
+    bloodcast_text_shape(face, sixty_fourths(size_pt), scale, text, (uint32_t)len, &n, &w);
     return w / scale;
 }
 
 bool bloodcast_text_metrics(float scale, float size_pt, uint32_t face, float out[4]) {
     FontMetrics m;
-    if (!bloodcast_text_font(face, sixteenths(size_pt), scale, &m)) return false;
+    if (!bloodcast_text_font(face, sixty_fourths(size_pt), scale, &m)) return false;
     out[0] = m.ascent / scale;
     out[1] = fmaxf(m.descent / scale, 0.0f);
     out[2] = fmaxf((m.line - m.ascent - m.descent) / scale, 0.0f);
@@ -985,7 +985,7 @@ uint64_t bloodcast_text_offsets(float scale, const uint8_t *text, uint64_t len, 
     uint32_t n;
     float w;
     if (len > UINT32_MAX) return 0;
-    const Shaped *g = bloodcast_text_shape(face, sixteenths(size_pt), scale, text, (uint32_t)len, &n, &w);
+    const Shaped *g = bloodcast_text_shape(face, sixty_fourths(size_pt), scale, text, (uint32_t)len, &n, &w);
     for (uint64_t k = 0; k < count; k++) {
         float x = 0.0f;
         // Before the first glyph that belongs to this byte or a later one. A glyph for several letters is shared out.

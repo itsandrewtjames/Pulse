@@ -49,7 +49,7 @@ static float words_width(const char *text, size_t len, float pt, int face) {
 }
 
 static float paper_words(Paper *p, const char *text, float x, float baseline, float pt, int face, float a, int side, float room) {
-    uint32_t n = 0, size = (uint32_t)lroundf(pt * 16);
+    uint32_t n = 0, size = (uint32_t)lroundf(pt * 64);
     float width = 0, most = room * p->scale;
     const Shaped *made = *text ? bloodcast_text_shape((uint32_t)face, size, p->scale, (const uint8_t *)text, (uint32_t)strlen(text), &n, &width) : NULL;
     Shaped *all = n ? malloc(n * sizeof *all) : NULL, dots = {};
