@@ -340,12 +340,50 @@ def _git_context(path):
     def git(*args):
         return _text(_bounded_command([*base, *args], cwd=path))
 
-    branch = git("rev-parse", "--abbrev-ref", "HEAD").strip()
-    commits = git(
-        "log", "-n", "8", "--no-notes", "--no-show-signature", "--format=%h %s"
-    )
-    staged = git("diff", "--cached", "--no-ext-diff", "--no-textconv", "--name-status")
-    text = f"Branch: {branch}\nRecent commits:\n{commits}\nStaged changes:\n{staged or '(none)'}"
+    branch = git("branch", "--show-current").strip() or "Detached HEAD"
+    try:
+        commits = git(
+            "log", "-n", "5", "--no-notes", "--no-show-signature", "--format=%h %s"
+        )
+    except ContextError:
+        commits = "(no commits)"
+
+    # Restrict the diff itself, including both sides of renames. Paths can contain
+    # newlines or magic pathspecs. Never feed unchecked filenames back to Git.
+    def diff(staged):
+        flags = ["--cached"] if staged else []
+        args = [
+            *base,
+            "--literal-pathspecs",
+            "diff",
+            *flags,
+            "--no-ext-diff",
+            "--no-textconv",
+            "--no-renames",
+        ]
+        names = _bounded_command([*args, "--name-only", "-z"], cwd=path).split(b"\0")
+        safe = []
+        for raw in names:
+            if not raw:
+                continue
+            name = os.fsdecode(raw)
+            if any(
+                part.startswith(".") or PRIVATE_NAME.search(part)
+                for part in Path(name).parts
+            ):
+                continue
+            safe.append(name)
+        if not safe:
+            return "(no shareable changes)"
+        try:
+            patch = _bounded_command([*args, "--unified=2", "--", *safe[:20]], cwd=path)
+            return _text(patch, 8500) + (
+                "\n[partial diff]" if len(patch) > 8500 or len(safe) > 20 else ""
+            )
+        except ContextError:
+            return "Diff unavailable. Changed paths only:\n" + "\n".join(safe[:20])
+
+    text = f"Branch: {branch}\nStaged changes:\n{diff(True)}\nUnstaged changes:\n{diff(False)}\nRecent commits:\n{commits}"
     return {"context": {"name": "Git · " + path.name, "text": _text(text)}}
 
 

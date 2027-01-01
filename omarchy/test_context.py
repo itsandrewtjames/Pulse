@@ -168,7 +168,7 @@ class ContextTests(unittest.TestCase):
         with self.assertRaises(context.ContextError):
             context._read_file(file)
 
-    def test_git_only_reads_chosen_repository_metadata(self):
+    def test_git_filters_private_paths_and_limits_diff(self):
         repo = self.root / "project"
         repo.mkdir()
         with self.assertRaises(context.ContextError):
@@ -177,12 +177,20 @@ class ContextTests(unittest.TestCase):
         with patch.object(
             context,
             "_bounded_command",
-            side_effect=[b"main\n", b"abc First change\n", b"M\tfile.py\n"],
+            side_effect=[
+                b"main\n",
+                b"abc First change\n",
+                b"file.py\0.env\0id.key\0",
+                b"diff --git file.py",
+                b"",
+            ],
         ) as command:
             value = context._git_context(repo)["context"]
         self.assertIn("main", value["text"])
         self.assertIn("file.py", value["text"])
-        self.assertEqual(command.call_count, 3)
+        self.assertEqual(command.call_count, 5)
+        self.assertNotIn(".env", command.call_args_list[3].args[0])
+        self.assertNotIn("id.key", command.call_args_list[3].args[0])
         for call in command.call_args_list:
             self.assertEqual(call.kwargs["cwd"], repo)
             self.assertIn("--no-optional-locks", call.args[0])

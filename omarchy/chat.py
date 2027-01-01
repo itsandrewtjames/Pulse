@@ -323,6 +323,22 @@ class Overlay(Gtk.Application):
             )
 
 
+def reap(proc):
+    if proc.poll() is not None:
+        return
+    try:
+        os.killpg(proc.pid, signal.SIGTERM)
+        proc.wait(timeout=0.4)
+    except sp.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        proc.wait()
+    except ProcessLookupError:
+        proc.wait()
+
+
 class Chat(Overlay):
     def __init__(self):
         super().__init__()
@@ -399,6 +415,18 @@ class Chat(Overlay):
         dialog.open_multiple(None, None, picked)
         return True
 
+    def check_login(self):
+        token = self.generation
+
+        def check():
+            try:
+                signed = self.status()
+            except (OSError, sp.SubprocessError):
+                signed = False
+            GLib.idle_add(self.progress, token, {"signed": signed})
+
+        threading.Thread(target=check, daemon=True).start()
+
     def status(self):
         result = sp.run(
             [CODEX, "login", "status"],
@@ -413,15 +441,8 @@ class Chat(Overlay):
 
     def stop(self):
         self.generation += 1
-        if self.job and self.job.poll() is None:
-            try:
-                os.killpg(self.job.pid, signal.SIGTERM)
-                self.job.wait(timeout=1)
-            except ProcessLookupError:
-                pass
-            except sp.TimeoutExpired:
-                os.killpg(self.job.pid, signal.SIGKILL)
-                self.job.wait()
+        if self.job:
+            reap(self.job)
         self.job = None
         if self.files:
             self.files.cleanup()
@@ -520,6 +541,7 @@ class Chat(Overlay):
             files.cleanup()
             raise
         self.files = files
+        self.generation += 1
         token = self.generation
 
         def work():
@@ -532,7 +554,6 @@ class Chat(Overlay):
                         result = json.loads(line)
                         if "reply" in result or "error" in result:
                             terminal = True
-                            GLib.idle_add(self.finish, token, result)
                             break
                         if isinstance(result.get("delta"), str):
                             GLib.idle_add(
@@ -540,6 +561,7 @@ class Chat(Overlay):
                             )
                     proc.wait(timeout=5)
                     if terminal:
+                        GLib.idle_add(self.finish, token, result)
                         return
                     message = (
                         "No reply. Check your connection or sign in again, then retry."
@@ -555,11 +577,7 @@ class Chat(Overlay):
                         return
                     message = "Sign-in changed or expired. Try again with ChatGPT or a device code."
             except (OSError, ValueError, sp.SubprocessError):
-                if proc.poll() is None:
-                    try:
-                        os.killpg(proc.pid, signal.SIGTERM)
-                    except ProcessLookupError:
-                        pass
+                reap(proc)
                 message = "Request failed. Check the provider and retry."
             GLib.idle_add(self.finish, token, {"error": message})
 
@@ -570,7 +588,7 @@ class Chat(Overlay):
             self.emit_ui(code=code)
 
     def finish(self, token, result):
-        if token == self.generation:
+        if token == self.generation and self.job is not None:
             self.job = None
             self.files.cleanup()
             self.files = None
@@ -595,10 +613,10 @@ class Chat(Overlay):
                 self.emit_ui(
                     theme=read_theme(),
                     chats=json.loads(path.read_text()) if path.exists() else [],
-                    signed=self.status(),
                     preferences={**self.prefs, "builtins": workspace.BUILTINS},
                     capabilities=self.context.capabilities(),
                 )
+                self.check_login()
                 self.models(self.prefs.get("provider", "codex"))
                 self.flush_drafts()
             elif action == "preferences":
@@ -666,11 +684,7 @@ class Chat(Overlay):
         self.context.close()
         self.stop()
         for proc in self.discovery.values():
-            if proc.poll() is None:
-                try:
-                    os.killpg(proc.pid, signal.SIGTERM)
-                except ProcessLookupError:
-                    pass
+            reap(proc)
         self.discovery.clear()
         Gtk.Application.do_shutdown(self)
 
