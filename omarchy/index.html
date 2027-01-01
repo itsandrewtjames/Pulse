@@ -1,88 +1,63 @@
 <!doctype html>
 <html lang="en">
+<head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta
-    http-equiv="Content-Security-Policy"
-    content="default-src 'none'; script-src 'self'; img-src data: blob:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'"
-  />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src data: blob:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'" />
   <title>Pulse</title>
   <link rel="stylesheet" href="chat.css" />
   <script defer src="marked.umd.js"></script>
   <script defer src="purify.min.js"></script>
+  <script defer src="preferences.js"></script>
   <script defer src="chat.js"></script>
-  <body>
-    <header>
-      <button
-        id="history"
-        title="Search history (Ctrl+K)"
-        aria-label="History"
-        data-icon="history"
-      ></button>
-      <strong id="title">Pulse</strong>
-      <button
-        id="new"
-        title="New chat (Ctrl+N)"
-        aria-label="New chat"
-        data-icon="plus"
-      ></button>
-      <button
-        id="account"
-        title="Account"
-        aria-label="Account"
-        data-icon="user"
-      ></button>
-      <button
-        id="close"
-        title="Hide (Esc)"
-        aria-label="Hide"
-        data-icon="close"
-      ></button>
-    </header>
-    <main id="main"></main>
-    <div id="alert" role="alert" hidden></div>
-    <footer hidden>
-      <div id="previews" class="images" aria-live="polite"></div>
-      <input
-        id="picker"
-        type="file"
-        accept="image/png,image/jpeg,image/webp"
-        multiple
-        hidden
-      />
-      <textarea
-        id="input"
-        rows="2"
-        maxlength="24000"
-        placeholder="Ask anything…"
-        title="Ctrl+Shift+V inserts selected text"
-        aria-label="Message"
-      ></textarea>
-      <div class="tools">
-        <button
-          id="attach"
-          title="Attach images (Ctrl+O)"
-          aria-label="Attach images"
-          data-icon="attach"
-        ></button>
-        <button
-          id="deep"
-          aria-pressed="false"
-          title="Use more reasoning"
-          data-icon="think"
-        >
-          Think
-        </button>
-        <button
-          id="private"
-          aria-pressed="false"
-          title="Keep this chat in memory only"
-          data-icon="private"
-        >
-          Temporary
-        </button>
-        <button id="send" class="primary" data-icon="send">Send</button>
-      </div>
-    </footer>
-  </body>
+</head>
+<body class="compact">
+  <header class="topbar">
+    <div class="brand" aria-label="Pulse">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 16h6l4-9 6 18 4-9h6"/></svg>
+      <span>Pulse</span>
+    </div>
+    <span class="heading-divider"></span>
+    <span id="chat-title">Quick Chat</span>
+    <nav class="top-actions" aria-label="Chat controls">
+      <button id="history" class="icon-button" title="Chat history" aria-label="Chat history" aria-pressed="false" data-icon="history"></button>
+      <button id="new" class="icon-button" title="New chat (Ctrl+N)" aria-label="New chat" data-icon="plus"></button>
+      <button id="actions" class="icon-button" title="Actions (Ctrl+K)" aria-label="Actions" data-icon="command"></button>
+      <button id="account" class="icon-button" title="Account" aria-label="Account" data-icon="user"></button>
+      <button id="close" class="icon-button" title="Hide (Esc)" aria-label="Hide" data-icon="close"></button>
+    </nav>
+  </header>
+  <div id="workspace" hidden>
+    <aside id="sidebar" aria-label="Chat history" hidden>
+      <div class="sidebar-head"><strong>History</strong><button id="hide-history" class="icon-button" aria-label="Close history" title="Close history" data-icon="panel"></button></div>
+      <label class="search-field"><span data-icon="search"></span><input id="filter" type="search" placeholder="Search chats" aria-label="Search chats" /></label>
+      <div id="history-list"></div>
+    </aside>
+    <main id="main" tabindex="-1" aria-label="Conversation"></main>
+  </div>
+  <div id="alert" role="alert" hidden></div>
+  <footer id="composer">
+    <div id="queue" aria-live="polite" hidden></div>
+    <div id="attachments" aria-live="polite" hidden></div>
+    <label class="sr-only" for="input">Message</label>
+    <textarea id="input" rows="1" maxlength="24000" placeholder="Ask anything…" aria-label="Message" spellcheck="true"></textarea>
+    <input id="picker" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden />
+    <div class="tools">
+      <button id="attach" class="icon-button" title="Attach images (Ctrl+O)" aria-label="Attach images" data-icon="attach"></button>
+      <button id="context" class="tool-button" title="Add context (@)" data-icon="context">Context</button>
+      <span class="tool-divider"></span>
+      <button id="model" class="tool-button" title="Choose model" data-icon="model">Default</button>
+      <button id="deep" class="tool-button" title="Use more reasoning" aria-pressed="false" data-icon="think">Think</button>
+      <button id="web" class="tool-button" title="Allow web search" aria-pressed="false" data-icon="web">Web</button>
+      <button id="private" class="icon-button" title="Temporary chat" aria-label="Temporary chat" aria-pressed="false" data-icon="private"></button>
+      <button id="send" class="primary" title="Send (Enter)" data-icon="send">Send</button>
+      <button id="stop" class="icon-button" title="Stop response" aria-label="Stop response" data-icon="stop" hidden></button>
+    </div>
+  </footer>
+  <section id="popover" aria-label="Actions" hidden></section>
+  <div id="lightbox" role="dialog" aria-modal="true" aria-label="Image preview" hidden>
+    <button id="close-image" class="icon-button" title="Close preview" aria-label="Close preview" data-icon="close"></button>
+    <img id="large-image" alt="" />
+  </div>
+</body>
 </html>
