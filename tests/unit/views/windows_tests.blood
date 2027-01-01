@@ -319,6 +319,18 @@ test "without the permission the view offers to give it" {
     assert s.action is .AllowPaste
 }
 
+test "close and quit target Pulse even when the desktop can quit all apps" {
+    for query in ["close", "Quit"] {
+        let s = State { os: .Linux, system: builtin_system(.Linux, Desk {}) }
+        s.windows.powers = CAN_QUIT
+        update(mut s, .SetQuery(query.clone()))
+        assert first_title(s) == "Quit Pulse"
+        assert !s.results.any(|r| r.title == "Quit All Apps" || r.title == "Quit All Other Apps")
+        update(mut s, .SetQuery("close all"))
+        assert first_title(s) == "Quit All Apps"
+    }
+}
+
 test "quitting all apps asks first, with Cancel selected" {
     for name in ["Quit All Apps", "Quit All Other Apps"] {
         let s = searched(name)

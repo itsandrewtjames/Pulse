@@ -475,6 +475,8 @@ priv fn add_system(mut out: Vec<ResultItem>, s: State, f: Search, every: bool) {
         // A shortcut for it stays while nothing is kept awake.
         if en.deed is .Some(d) { if !d.is_possible(s) && !(every && d is .LetSleep) { continue } }
         let key = "sys:${en.name}"
+        // A bare close or quit should never target every app unless explicitly aliased.
+        if (en.deed == .Some(.QuitAll) || en.deed == .Some(.QuitOthers)) && (eq_ci(f.q, "close") || eq_ci(f.q, "quit")) && alias_score(f, key) != ALIAS_SCORE { continue }
         // Whoever asks about that while the computer is kept awake wants it to end.
         let ends = en.deed == .Some(.LetSleep) && (find_ci("awa", f.q, 0u64) is .Some(_) || f.q.starts_with("caff"))
         // "set" is for the settings, and "stop" for a timer that runs.
