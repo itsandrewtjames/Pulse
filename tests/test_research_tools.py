@@ -91,6 +91,16 @@ class ResearchToolsTest(unittest.TestCase):
                 self.assertIn("error", result)
         self.assertEqual(tools.read_links(), incoming)
 
+    def test_corrupt_links_can_be_replaced_after_review(self):
+        path = tools.link_file()
+        path.parent.mkdir(parents=True)
+        path.write_text("{broken")
+        self.assertIn("could not be read", tools.dispatch("links", "open")["note"])
+        review = tools.dispatch("links", "import", {"json": "[]"})
+        self.assertEqual(path.read_text(), "{broken")
+        tools.dispatch("links", "replace", review["actions"][0]["data"])
+        self.assertEqual(tools.read_links(), [])
+
     def test_empty_search_and_missing_inputs_are_inline(self):
         (self.project / "empty.md").write_text("")
         result = tools.dispatch("semantic", "lexical", self.data | {"paths": "empty.md", "query": "x"})

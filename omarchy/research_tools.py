@@ -133,7 +133,7 @@ def embed(inputs):
         dimension = len(vectors[0])
         if not 1 <= dimension <= 4096 or any(
             not isinstance(v, list) or len(v) != dimension
-            or any(type(x) not in (float, int) or not math.isfinite(x) for x in v)
+            or any(type(x) not in (float, int) or abs(x) > 1_000_000 or not math.isfinite(x) for x in v)
             for v in vectors
         ):
             raise ValueError("Local Ollama returned invalid embeddings.")
@@ -307,11 +307,16 @@ def write_links(links):
 
 
 def links_view(note=""):
+    try:
+        items = read_links()
+    except (ValueError, OSError):
+        items = []
+        note = "Saved links could not be read. Review and import a JSON list to replace them."
     rows = [dict(title=item["name"], subtitle=item["template"],
                  actions=[action("Use", "use", data={"name": item["name"]}),
                           action("Remove", "remove", data={"name": item["name"]},
                                  confirm="Remove this saved link?")])
-            for item in read_links()]
+            for item in items]
     return view(ROUTES["links"], rows=rows, fields=[
         field("name", "Link name"), field("template", "HTTPS URL template", value="https://"),
         field("json", "Import links from JSON", "textarea"),
@@ -323,6 +328,16 @@ def links_view(note=""):
 def links(op, data):
     if op == "open":
         return links_view()
+    if op == "import":
+        incoming = validate_links(json.loads(string(data, "json", 20000)))
+        payload = json.dumps(incoming, ensure_ascii=False)
+        return view("Review link import", text=json.dumps(incoming, ensure_ascii=False, indent=2),
+                    note="Import replaces the saved link list.",
+                    actions=[action("Replace saved links", "replace", data={"json": payload},
+                                    confirm="Replace all saved links with this list?")])
+    if op == "replace":
+        write_links(validate_links(json.loads(string(data, "json", 20000))))
+        return links_view("Links imported.")
     items = read_links()
     if op == "save":
         item = dict(name=string(data, "name", 80), template=string(data, "template", 2048))
@@ -337,16 +352,6 @@ def links(op, data):
     if op == "export":
         return dict(title="Export links", text=json.dumps(items, ensure_ascii=False, indent=2),
                     copy=json.dumps(items, ensure_ascii=False, indent=2))
-    if op == "import":
-        incoming = validate_links(json.loads(string(data, "json", 20000)))
-        payload = json.dumps(incoming, ensure_ascii=False)
-        return view("Review link import", text=json.dumps(incoming, ensure_ascii=False, indent=2),
-                    note="Import replaces the saved link list.",
-                    actions=[action("Replace saved links", "replace", data={"json": payload},
-                                    confirm="Replace all saved links with this list?")])
-    if op == "replace":
-        write_links(validate_links(json.loads(string(data, "json", 20000))))
-        return links_view("Links imported.")
     if op in ("use", "preview", "launch"):
         name = string(data, "name", 80)
         item = next((item for item in items if item["name"] == name), None)
