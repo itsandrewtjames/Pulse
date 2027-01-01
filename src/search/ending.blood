@@ -127,7 +127,7 @@ fn takes_ending(mut w: ui.Scene<Msg>, mut s: State, e: ui.engine.HostEvent) -> b
 
 /// Paint that. The ring that says that something is on its way comes in softly, and nothing else moves for it.
 fn draw_view_hint(s: State, mut v: ui.View<Msg>, font: ui.Font, ink: ui.Color) {
-    let come = std.f32.max(0.0, std.f32.min(1.0, v.spring("waits_${s.shows}", if s.waits.slow { 1.0 } else { 0.0 }, ui.motion.SWIFT)))
+    let come = std.f32.max(0.0, std.f32.min(1.0, v.spring("waits_${s.shows}", if s.waits.slow { 1.0 } else { 0.0 }, motion.SWIFT)))
     if s.waits.slow {
         ring(mut v, "ring", 0.0, 0.0, ink, come)
         return

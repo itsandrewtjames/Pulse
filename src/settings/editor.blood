@@ -190,7 +190,7 @@ pub fn after_tab(x: f32) -> f32 { (std.f32.floor(x / TAB_W + 0.001) + 1.0) * TAB
 priv fn Editor.past(e: Editor, letter: str, x: f32) -> f32 {
     let b = letter.byte(0u64)
     if b == 9u8 { return after_tab(x) }
-    if e.letters.get_view_str(letter) is .Some(w) { return x + w.to_owned() }
+    if e.letters.get_view_str(letter) is .Some(w) { return x + w.clone() }
     x + (if b < 0xE1u8 { e.cell } else { WIDE_LETTER })
 }
 

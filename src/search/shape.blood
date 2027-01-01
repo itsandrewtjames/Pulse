@@ -3,7 +3,7 @@
 /// only as tall as the bar, see `bloodcast_palette_tall` in native/mac/glass.m.
 namespace bloodcast
 
-const UNFOLD: ui.motion.Token = ui.motion.Token { enter: ui.motion.Spring { duration: 0.30, bounce: 0.0 }, exit: ui.motion.Spring { duration: 0.26, bounce: 0.0 } }
+const UNFOLD: motion.Token = motion.Token { enter: motion.Spring { duration: 0.30, bounce: 0.0 }, exit: motion.Spring { duration: 0.26, bounce: 0.0 } }
 /// How wide `opened_id` is when all of it shows, and how high when what was opened last has come in. It tells both to
 /// `sync_glass`.
 const OPENED_W: f32 = 100.0

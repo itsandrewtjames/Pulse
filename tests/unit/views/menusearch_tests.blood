@@ -42,7 +42,7 @@ test "the menus are listed in their order, under the name of each" {
 test "an item is found by its name, its menus and the start of its words" {
     let s = over_notes()
     for c in [("new", "New Note"), ("export pdf", "PDF…"), ("file pdf", "PDF…"), ("pams", "Paste and Match Style"), ("find", "Find Next"), ("full", "Enter Full Screen")] {
-        update(mut s, .SetQuery(c.0))
+        update(mut s, .SetQuery(c.0.clone()))
         assert s.results.len() > 0u64 && s.results[0].title == c.1 && s.results[0].section == "Results"
     }
     update(mut s, .SetQuery("edit"))

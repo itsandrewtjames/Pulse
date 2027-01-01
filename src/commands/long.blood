@@ -100,7 +100,7 @@ fn long_hints(s: State) -> Vec<(str, str)> {
 
 fn draw_long(mut v: ui.View<Msg>, s: State, view_st: ui.StyleId) {
     let e = s.extending.view.long
-    let (soft, at) = (v.spring("long_top", e.top, ui.motion.LEAD), e.top)
+    let (soft, at) = (v.spring("long_top", e.top, motion.LEAD), e.top)
     let top = if e.soft { soft } else { at }
     let k = inks_of(s)
     let t = Tones { ink: k.title, ..tones(s) }

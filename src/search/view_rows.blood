@@ -139,12 +139,12 @@ fn draw_rows(s: State, mut v: ui.View<Msg>, k: Inks, list_w: f32, menu: bool, gr
 priv fn draw_light(s: State, mut v: ui.View<Msg>, p: RowPaint) -> f32 {
     let sel_word = if s.mode.has_preview() || p.menu || number_keys(s, s.sel).len() > 0u64 { "" } else if s.results.get_view(s.sel) is .Some(it) { row_word(mut v, s, it, true, p.quiet_font) } else { "" }
     let sel_h = cell_height(s, s.sel) - ROW_GAP
-    let sel_y = v.spring("glide_${s.shows}_${s.rows}", item_top(s, s.sel) + section_height(s, s.sel), ui.motion.LEAD)
+    let sel_y = v.spring("glide_${s.shows}_${s.rows}", item_top(s, s.sel) + section_height(s, s.sel), motion.LEAD)
     v.col("glide", ui.Box { w: .Fill, h: .Fixed { pt: 0.0 }, pad: ui.Insets.xy(if is_grid(s) { 0.0 } else { ROW_PAD - LIGHT_ROOM }, 0.0) }) { mut v =>
         v.spacer("drop", .Fill, .Fixed { pt: sel_y })
         if is_grid(s) {
             let g = s.mode.grid()
-            let sel_x = v.spring("slide_${s.shows}_${s.rows}", tile_x(g, s.results[s.sel].col) - EDGE, ui.motion.LEAD)
+            let sel_x = v.spring("slide_${s.shows}_${s.rows}", tile_x(g, s.results[s.sel].col) - EDGE, motion.LEAD)
             v.row("line", ui.Box { w: .Fill, h: .Fixed { pt: sel_h } }) { mut v =>
                 v.spacer("left", .Fixed { pt: sel_x }, .Fixed { pt: 1.0 })
                 v.col("light", ui.Box { w: .Fixed { pt: g.w }, h: .Fill, justify: .End, style: p.tile_glide }) { mut v =>

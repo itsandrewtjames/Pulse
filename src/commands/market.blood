@@ -296,7 +296,7 @@ fn add_market(mut out: Vec<ResultItem>, s: State, q: str) {
         let section = if q.len() > 0u64 { "Results" } else { group_name(o.group) }
         let note = ""
         if installed.get_view_str(o.id) is .Some(at) {
-            let e = s.extensions[at.to_owned()]
+            let e = s.extensions[at.clone()]
             let c = e.commands[0]
             action = .Enter(ExtensionPlace { extension: e.id.clone(), command: c.id.clone(), title: c.name.clone() })
             let newer = e.from_market && is_newer(o.version, e.version)

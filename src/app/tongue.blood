@@ -162,7 +162,7 @@ priv fn with_capital(text: str) -> str {
     out
 }
 
-priv fn line_of(lines: Map<str, u64>, text: str) -> Option<u64> { if lines.get_view_str(text) is .Some(i) { .Some(i.to_owned()) } else { .None } }
+priv fn line_of(lines: Map<str, u64>, text: str) -> Option<u64> { if lines.get_view_str(text) is .Some(i) { .Some(i.clone()) } else { .None } }
 
 priv const ONE_GAP: str = "{1}"
 

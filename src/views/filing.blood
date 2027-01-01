@@ -148,7 +148,7 @@ priv fn failed_text(f: Filed, code: u64, why: str) -> str {
 /// The work is done, or ended with `code` and `why`: the search shows the file where it is.
 pub fn filing_ended(mut s: State, run: u64, code: u64, why: str) {
     let .Some(at) = s.filed.find_index(|f| f.run == run) else { return }
-    let f = Filed { ..s.filed[at] }
+    let f = s.filed[at].clone()
     s.filed.retain(|x| x.run != run)
     s.runs.retain(|r| r.run != run)
     if f.deal is .Trash { return app_trashed(mut s, f, code, why) }

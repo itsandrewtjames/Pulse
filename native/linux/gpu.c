@@ -551,7 +551,16 @@ static void put_run(Pen *p, const TextRun *r, const BloodcastFrame *f, float sca
         p->loose = 1.0f;
     }
     const uint8_t *s = f->text + r->byte_off;
-    if (!(r->align & RUN_TRIM_CAP) && rest.rect.w > (float)r->size_milli / 64.0f * 2.2f) put_wrapped(p, &rest, s, scale, &m);
+    // Tall layout bands can hold a single label. Wrapping such labels aligns
+    // them to the band's top, outside the visible clip in tight search rows.
+    bool wrap = !(r->align & RUN_TRIM_CAP) && rest.rect.w > (float)r->size_milli / 64.0f * 2.2f;
+    if (wrap && !memchr(s, '\n', r->byte_len)) {
+        uint32_t count;
+        float width;
+        if (bloodcast_text_shape(r->face, r->size_milli, scale, s, r->byte_len, &count, &width))
+            wrap = width > rest.rect.z * scale + scale;
+    }
+    if (wrap) put_wrapped(p, &rest, s, scale, &m);
     else put_line(p, &rest, s, scale, &m);
 }
 

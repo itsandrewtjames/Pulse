@@ -61,8 +61,8 @@ fn still_comes(s: State, item: ResultItem) -> bool { s.market.arriving.at == 0u6
 
 fn draw_arriving(mut v: ui.View<Msg>, s: State, ink: ui.Color) {
     let a = s.market.arriving
-    let share = v.spring("came_${a.id}", a.share, ui.motion.MORPH)
+    let share = v.spring("came_${a.id}", a.share, motion.MORPH)
     // The ring closes first, however fast it came.
-    let done = v.spring("there_${a.id}", if a.at > 0u64 && share > 0.985 { 1.0 } else { 0.0 }, ui.motion.MORPH)
+    let done = v.spring("there_${a.id}", if a.at > 0u64 && share > 0.985 { 1.0 } else { 0.0 }, motion.MORPH)
     ring(mut v, "ring", share, done, ink, 1.0)
 }

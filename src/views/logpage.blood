@@ -730,7 +730,7 @@ fn draw_log(s: State, mut v: ui.View<Msg>, ink: ui.Color, ink_title: ui.Color, i
                 // Keep the selected heading visible, with the following one in sight whenever possible.
                 let first = if here + 2u64 > n { std.num.min<u64>(here + 2u64 - n, page.parts.len() - n) } else { 0u64 }
                 let font = ui.Font.sized(12.0, TYPE_TITLE)
-                let at = v.spring("part_${s.shows}_${s.rows}_${first}_${log_version(s)}", (here - first).to_f32() * RAIL_ROW_H, ui.motion.LEAD)
+                let at = v.spring("part_${s.shows}_${s.rows}_${first}_${log_version(s)}", (here - first).to_f32() * RAIL_ROW_H, motion.LEAD)
                 v.col("glide", ui.Box { w: .Fill, h: .Fixed { pt: 0.0 } }) { mut v =>
                     v.spacer("drop", .Fill, .Fixed { pt: at })
                     v.rect("light", ui.Box { w: .Fill, h: .Fixed { pt: RAIL_ROW_H }, style: v.style(ui.Style { bg: .Some(wash(ground(s), 0.034, 0.065)), radius: RAIL_ROW_H / 2.0 }) })

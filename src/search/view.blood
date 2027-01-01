@@ -519,7 +519,7 @@ priv fn draw_menu(s: State, mut v: ui.View<Msg>, k: Inks, grown: f32, menu_in: f
         v.stack("place", ui.Box { w: .Fixed { pt: menu_w(s) }, h: .Fixed { pt: menu_height(s.menu) } }) { mut v =>
             miss(mut v)
             v.col("menu", ui.Box { w: .Fixed { pt: menu_w(s) }, h: .Hug, style: menu_st }) { mut v =>
-                let lit = v.spring("light_${s.menus}_${s.rows}", menu_row_top(s.menu, s.menu.sel) - MENU_PAD, ui.motion.LEAD)
+                let lit = v.spring("light_${s.menus}_${s.rows}", menu_row_top(s.menu, s.menu.sel) - MENU_PAD, motion.LEAD)
                 v.col("glide", ui.Box { w: .Fill, h: .Fixed { pt: 0.0 } }) { mut v =>
                     v.spacer("drop", .Fill, .Fixed { pt: lit })
                     v.rect("light", ui.Box { w: .Fill, h: .Fixed { pt: MENU_ROW_H }, style: menu_glide_st })
@@ -693,11 +693,11 @@ fn draw(s: State, mut v: ui.View<Msg>) {
     let clear = ui.Color.clear()
     let menu = s.menu.open && !s.menu.drops
     // How far what was opened last has come in, from 0 to 1. It counts up, as a spring can only start at rest.
-    let view_in = arrived(v.spring("views_${s.shows}", s.views.to_f32(), ui.motion.SWIFT), s.views)
+    let view_in = arrived(v.spring("views_${s.shows}", s.views.to_f32(), motion.SWIFT), s.views)
     // The menu's glass, from the button it grows out of to its full size. One spring for both ways, so that it can turn
     // round at any moment. The words follow once there is room for them, and go at once.
-    let grown = v.spring("grown_${s.shows}", if menu { 1.0 } else { 0.0 }, ui.motion.MORPH)
-    let menu_in = arrived(v.spring("menus_${s.shows}", s.menus.to_f32(), ui.motion.SWIFT), s.menus)
+    let grown = v.spring("grown_${s.shows}", if menu { 1.0 } else { 0.0 }, motion.MORPH)
+    let menu_in = arrived(v.spring("menus_${s.shows}", s.menus.to_f32(), motion.SWIFT), s.menus)
 
     // The panel scrim over the native glass: dark, translucent, rounded by the window layer.
     // With native controls the scrim is a native layer too, below their glass.

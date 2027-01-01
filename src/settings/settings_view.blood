@@ -682,7 +682,7 @@ pub fn follow_alias(mut s: State, w: ui.Scene<Msg>) {
     if table_shows(s) && !has.is_none() && (last.len() == 0u64 || has != alias_id(s, last)) {
         for r in binding_rows(s) {
             if has != alias_id(s, r.target) { continue }
-            s.pane.opened = r.target
+            s.pane.opened = r.target.clone()
             s.dirty = true
         }
     }
@@ -731,7 +731,7 @@ priv fn binding_row(mut v: ui.View<Msg>, s: State, t: Tones, r: BindingRow) {
 priv fn alias_wide(mut v: ui.View<Msg>, s: State, target: str) -> f32 {
     let alias = shown_alias(s, target)
     let hugs = std.num.min<f32>(ALIAS_W, std.f32.ceil(v.measure_text(alias, control_font())) + 23.0)
-    let wide = v.spring("wide", if s.pane.opened == target { ALIAS_W } else if alias.len() > 0u64 { hugs } else { 0.0 }, ui.motion.MORPH)
+    let wide = v.spring("wide", if s.pane.opened == target { ALIAS_W } else if alias.len() > 0u64 { hugs } else { 0.0 }, motion.MORPH)
     if takes_alias(s, target) { std.num.max<f32>(wide, 1.0) } else if wide < 1.0 { 0.0 } else { wide }
 }
 

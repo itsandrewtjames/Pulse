@@ -102,7 +102,7 @@ pub fn mind_letters<Msg: std.Clone>(mut v: ui.View<Msg>, name: str, text: str, f
     if text.len() == 0u64 || v.fields.len() == 0u64 { return }
     let field = v.fields.len() - 1u64
     if v.fields[field].value_len.to_u64() != text.len() { return }
-    if m.field == name && m.text == text { v.fields[field].selection = ui.FieldSelection { anchor: m.from, caret: m.to } }
+    if m.field == name && m.text == text { v.fields[field].selection = ui.doc.Selection { anchor: m.from, caret: m.to } }
     let stops: Vec<ui.authority.GlyphStop> = if v.request is .Some(_) || (v.is_probe && v.input_request is .None) { [] } else { stops_of(mut v, text, font) }
     if !v.is_probe && v.fields[field].stop_count == 0u32 {
         v.fields[field].first_stop = v.field_stops.len().to_u32()

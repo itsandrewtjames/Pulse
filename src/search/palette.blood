@@ -989,7 +989,7 @@ pub fn open_actions(mut s: State, from: Option<(f32, f32)>) {
     if first.len() == 0u64 { return }
     if s.quick_chat && !is_asking(s) {
         let act = pulse_draft(s)
-        if !(act is .None) { first.push(MenuItem { label: "Ask Pulse", act: .Run(act), hint: "Ctrl I" }) }
+        if !(act is .None) { first.push(MenuItem { label: if act is .Compose { route: 0u64, .. } { "Ask Pulse About Query" } else { "Ask Pulse About Selection" }, act: .Run(act), hint: "Ctrl I" }) }
     }
     if item.kind is .File {
         let path = item.payload.clone()
@@ -1836,6 +1836,10 @@ pub fn reset_after_hide(mut s: State) {
 priv fn pulse_draft(s: State) -> Action {
     if is_showing(s) { return .Compose { route: 1u64, text: all_printed(s) } }
     if s.results.get_cloned(s.sel) is .Some(item) {
+        if note_of(s, item) is .Some(n) { return .Compose { route: 6u64, text: n.text } }
+        if item.kind is .Snippet { if s.snippets.get_view(item.source) is .Some(sn) { return .Compose { route: 7u64, text: sn.body.clone() } } }
+        if item.action is .RunInTerminal(cmd) { return .Compose { route: 8u64, text: cmd.clone() } }
+        if item.action is .RunShell(sh) { return .Compose { route: 8u64, text: sh.command.clone() } }
         if item.kind is .Clipboard {
             return match copying(action_of(s, item)) {
                 .Copy(text) | .CopyStyled { text, .. } => .Compose { route: 2u64, text: text.clone() }

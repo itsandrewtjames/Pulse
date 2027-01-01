@@ -2209,6 +2209,10 @@ test "Pulse drafts preserve literal input and never run it" {
     assert s.action == Action.Compose { route: 0u64, text: "what is 'this' | cat" }
     update(mut s, .SetQuery("fix spelling"))
     assert s.results.any(|r| r.title == "Fix Spelling" && r.action is .Compose { .. })
+    s.snippets.push(SnippetEntry { name: "release prompt", body: "review actual output", preview: "review" })
+    update(mut s, .SetQuery("release prompt"))
+    update(mut s, .AskPulse)
+    assert s.action == Action.Compose { route: 7u64, text: "review actual output" }
     let tools = linux_system(Desk { tools: ["omarchy-menu", "pulse-tools"] })
     assert tools.any(|e| e.command == "pulse-tools appearance.theme")
 }

@@ -78,12 +78,14 @@ pub fn update_import(mut p: Importing, move msg: ImportMsg) {
         }
         .PickAll(choice) => for part in mut p.parts {
             for r in mut part.rows { if r.fate is .Clash && (choice is .Leave | .Both || (choice is .Replace && may_replace(r))) { r.choice = choice } }
-            settle(part.kind, mut part.rows, part.known)
+            let known = part.known.clone()
+            settle(part.kind, mut part.rows, known)
         }
         .TakeAll(on) => for part in mut p.parts {
             if !(part.kind is .Scripts) { continue }
             for r in mut part.rows { if r.fate is .New { r.choice = if on { .Add } else { .Leave } } }
-            settle(part.kind, mut part.rows, part.known)
+            let known = part.known.clone()
+            settle(part.kind, mut part.rows, known)
         }
         .More => p.most += MOST_ROWS,
         .Run => p.want_run = p.parts.len() > 0u64,

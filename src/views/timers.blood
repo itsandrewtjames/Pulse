@@ -524,7 +524,7 @@ pub fn timers_up(mut s: State, now: i64) -> Vec<Timer> {
         m.now = now
         // The clocks may have changed since.
         if zone_named(m.zone) is .Some(zone) { m.offset = zone.ahead(now) }
-        for t in up { if t.days > 0 { s.timers.push(Timer { ends: next_ring(t.days, t.at, m), ..t }) } }
+        for t in up { if t.days > 0 { s.timers.push(Timer { ends: next_ring(t.days, t.at, m), ..t.clone() }) } }
         s.timers.sort_by { a, b => a.ends.cmp(b.ends) }
         s.timers_dirty = true
     }

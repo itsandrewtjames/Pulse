@@ -174,7 +174,7 @@ fn editor_sheet(mut v: ui.View<Msg>, s: State, t: Tones) {
     let open = e.open()
     let grown = v.spring("editor_grown", if open { 1.0 } else { 0.0 }, GLASS_SPRING)
     // A jump is followed softly, and the pointer at once.
-    let (left, top) = (v.spring("editor_left", e.left, ui.motion.LEAD), v.spring("editor_top", e.top, ui.motion.LEAD))
+    let (left, top) = (v.spring("editor_left", e.left, motion.LEAD), v.spring("editor_top", e.top, motion.LEAD))
     if e.path.len() == 0u64 || !open && grown < TURNED { return }
     let way = clamped(grown)
     let b = e.button
@@ -293,7 +293,7 @@ fn draw_lines(mut v: ui.View<Msg>, s: State, e: Editor, t: Tones, caret_ink: ui.
         v.row("along", ui.Box { w: if t.right { .Fixed { pt: e.w + left } } else { .Fill }, h: .Fixed { pt: e.h + top }, justify: .End }) { mut v =>
             v.stack("all", ui.Box { w: .Fixed { pt: l.all }, h: .Fill }) { mut v =>
                 for row in rows {
-                    let (i, stops) = (row.i, row.stops)
+                    let (i, stops) = (row.i, row.stops.clone())
                     let (from, to) = e.line(i)
                     let y = TEXT_Y + i.to_f32() * TEXT_LINE
                     if bad == .Some(i) { stripe(mut v, over, l, "bad_$i", TEXT_X, y, left + e.w - TEXT_X, TEXT_LINE, t.bad.with_alpha(0.22)) }
