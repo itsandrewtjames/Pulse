@@ -32,7 +32,7 @@ test "a link opens the palette there" {
     assert s.summon && s.mode is .Notes && s.query == "milk" && s.notice == ""
     s.summon = false
     open_wanted(mut s, "bloodcast://kitchen")
-    assert s.summon && s.mode is .All && s.query == "" && s.notice == "Bloodcast has no view called “kitchen”"
+    assert s.summon && s.mode is .All && s.query == "" && s.notice == "Pulse has no view called “kitchen”"
     let l = State { os: .Linux }
     open_wanted(mut l, "menus")
     assert l.mode is .All && l.notice.contains("menus")

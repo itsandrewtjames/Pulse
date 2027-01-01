@@ -33,17 +33,40 @@ test "a locked setup opens with its passphrase" {
     assert piles(read_export(box, EXPORT_WORDS)) == "Snippets: Hi|hi|Hello\n\"you\"\nLinks: Docs||https://a.example/?q={argument}"
 }
 
+/// The native archive is available on macOS. On Linux, exercise the same reader with framed files.
+priv fn made_up_backup() -> str needs { Native } {
+    if this_os() is .Mac { return text_from(MAX_BACKUP) { mut out => Native.backup_files("tests/samples/made-up.tinycast", mut out) } }
+    let files: Vec<(str, str)> = [
+        ("manifest.json", "{}")
+        ("snippets/Meeting Notes.md", "---\nname: \"Meeting \\\"Notes\\\"\"\nkeyword: !notes\n---\nHi {argument name=\"Name\"},\n{clipboard | trim}\n")
+        ("snippets/Plain.md", "Just a body, no head. {selectedText}")
+        ("snippets/Another.md", "Another body")
+        ("quicklinks.json", r#"{ "quicklinks": [{"name":"Docs folder","link":"~/Documents"},{"name":"Issues","link":"https://example.com/issues?q={argument}"}] }"#)
+        ("notes/A note.md", "# A note\n\nSome text")
+        ("custom-commands.json", r#"{ "customCommands": [{"name":"Disk space","command":"df -h /"},{"name":"List","command":"ls"}] }"#)
+    ]
+    let framed = ""
+    for f in files { framed.push("${f.0}\t${f.1.len()}\n${f.1}") }
+    framed
+}
+
 @tag("mac")
 test "a backup made of files gives its snippets, links, notes and commands" {
     provide { Native } {
-        let told = text_from(MAX_BACKUP) { mut out => Native.backup_files("tests/samples/made-up.tinycast", mut out) }
+        let told = made_up_backup()
         let got = piles(read_backup(told))
         for some in ["Meeting \"Notes\"|!notes|Hi {argument name=\"Name\"},\n{clipboard | trim}\n", "Plain||Just a body, no head. {selection}", "Docs folder||~/Documents", "Issues||https://example.com/issues?q={argument}", "A note||# A note\n\nSome text", "Disk space||#!/bin/zsh -l\n# @bloodcast.title Disk space\n# @bloodcast.mode silent\n# @bloodcast.currentDirectoryPath ~\n\ndf -h /\n|off"] {
             if !got.contains(some) { assert got == some }
         }
-        // A file that is none, one that is not there, and one that is damaged.
-        for (path, why) in [("README.md", "damaged"), ("tests/samples/none", "damaged")] { assert piles(read_backup(text_from(MAX_BACKUP) { mut out => Native.backup_files(path, mut out) })).contains(why) }
-        assert text_from(100u64) { mut out => Native.backup_files("tests/samples/made-up.tinycast", mut out) } == "large"
+        // Archive decoding is native to macOS. The reader explains its absence on Linux.
+        if this_os() is .Mac {
+            for path in ["README.md", "tests/samples/none"] { assert piles(read_backup(text_from(MAX_BACKUP) { mut out => Native.backup_files(path, mut out) })).contains("damaged") }
+            assert text_from(100u64) { mut out => Native.backup_files("tests/samples/made-up.tinycast", mut out) } == "large"
+        } else {
+            let native = text_from(MAX_BACKUP) { mut out => Native.backup_files("tests/samples/made-up.tinycast", mut out) }
+            assert native == "elsewhere" && piles(read_backup(native)).contains("Only a Mac can open")
+        }
+        assert piles(read_backup("large")).contains("more than") && piles(read_backup("broken")).contains("damaged")
     }
 }
 
@@ -76,7 +99,7 @@ test "several kinds come in at once, twice makes no difference, and undoing take
     provide { std.sys.Env.Test, std.sys.MemFs, Native } {
         std.sys.Env.Test.set("HOME", "/home/tester")
         set_up()
-        let told = text_from(MAX_BACKUP) { mut out => Native.backup_files("tests/samples/made-up.tinycast", mut out) }
+        let told = made_up_backup()
         let before = "${all_files()}${file_now("scripts/Disk space.sh")}"
         let _ = try std.sys.Fs.make_dir_all("${tester()}/notes")
         lay_file("notes/A note.md", "mine")

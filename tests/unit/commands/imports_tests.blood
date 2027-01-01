@@ -476,9 +476,12 @@ test "names that are one file on the disk are kept apart, and clash with the use
             let made = try std.sys.Fs.stat("${own_in(home)}/snippets/Straße.md")
             if !(made is .Ok(m) && m.mode % 512u16 == 384u16) { told = "others can read it" }
             for i in 0..names.len() {
-                let there = std.sys.Fs.read_text("${own_in(home)}/snippets/${names[i]}${if i % 2u64 == 1u64 { " 2" } else { "" }}.md") ?? "(none)"
+                // Linux keeps the ligature distinct from the two ASCII letters.
+                let suffix = if i % 2u64 == 1u64 && !(this_os() is .Linux && names[i] == "FIN") { " 2" } else { "" }
+                let there = std.sys.Fs.read_text("${own_in(home)}/snippets/${names[i]}$suffix.md") ?? "(none)"
                 if there != "text $i" { told = "${names[i]}: $there" }
             }
+            if (std.sys.Fs.read_text("${own_in(home)}/snippets/Fuß.md") ?? "") != "mine" { told = "original changed" }
             if (std.sys.Fs.list("${own_in(home)}/snippets") ?? []).len() != names.len() + 2u64 { told = "a file is missing" }
             run_undo(mut p)
             if p.said_bad || (std.sys.Fs.list("${own_in(home)}/snippets") ?? []).len() != 1u64 { told = "not undone" }

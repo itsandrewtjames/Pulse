@@ -257,7 +257,7 @@ test "a link is made from its name and address" {
     update(mut s, .ActivateSelected)
     assert is_asking(s) && s.action is .None
     update(mut s, .SetQuery("https://b.example/{browser-tab}"))
-    assert s.results.len() == 0u64 && empty_subtitle(s) == "Bloodcast can’t fill in {browser-tab}"
+    assert s.results.len() == 0u64 && empty_subtitle(s) == "Pulse can’t fill in {browser-tab}"
     update(mut s, .SetQuery("b.example/{query}"))
     assert primary_label(s, s.results[0u64]) == "Save"
     update(mut s, .ActivateSelected)
