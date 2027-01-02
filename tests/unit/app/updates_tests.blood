@@ -79,7 +79,7 @@ test "the pill shows only for a newer version, and opens the releases page and n
         assert arrow.w == 12.0 && arrow.x == std.f32.round(arrow.x) && arrow.y == std.f32.round(arrow.y)
         s.action = .None
         click(mut s, r.x + 30.0, r.y + 16.0)
-        assert action_tag(s.action) == "open" && action_text(s.action) == "https://github.com/itsandrewtjames/Pulse/releases" && s.mode == m
+        assert action_tag(s.action) == "open" && action_text(s.action) == "https://github.com/itsandrewtjames/pulse/releases" && s.mode == m
     }
     // A message goes first, and an open menu stands alone.
     say(mut s, "Deleted")

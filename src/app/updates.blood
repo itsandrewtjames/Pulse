@@ -4,8 +4,8 @@
 /// getting the new version is up to the user, on the releases page.
 namespace bloodcast
 
-pub const RELEASES_URL: str = "https://github.com/itsandrewtjames/Pulse/releases"
-const LATEST_URL: str = "https://api.github.com/repos/itsandrewtjames/Pulse/releases/latest"
+pub const RELEASES_URL: str = "https://github.com/itsandrewtjames/pulse/releases"
+const LATEST_URL: str = "https://api.github.com/repos/itsandrewtjames/pulse/releases/latest"
 /// How long to wait before asking again, in seconds: after an answer, and after none came.
 pub const ASK_EVERY_S: i64 = 14400
 pub const ASK_AGAIN_S: i64 = 3600

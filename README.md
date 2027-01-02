@@ -52,8 +52,8 @@ Documents extracts text from local text files, the first 12 PDF pages via `pdfto
 The Omarchy build targets Linux and Wayland with layer-shell. Use Blood 0.0.30, Clang 19 or newer, libvterm, Wayland protocols, pkg-config, the Linux development libraries in [package.blood](package.blood), Python with PyGObject, GTK 4, gtk4-layer-shell, WebKitGTK 6, Node.js, npm and fzf. Quick Chat uses the system Codex CLI at `/usr/bin/codex` (tested with 0.180.0). The install script builds the Blood executable and extension runner and installs them with the chat assets and desktop entries under `~/.local`.
 
 ```sh
-git clone https://github.com/itsandrewtjames/Pulse
-cd Pulse
+git clone https://github.com/itsandrewtjames/pulse
+cd pulse
 export PATH="$(scripts/get-blood.sh "$HOME/.cache/pulse/blood-0.0.30"):$PATH"
 ./omarchy/install.sh
 /usr/bin/python omarchy/test_chat.py
