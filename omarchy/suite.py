@@ -7,6 +7,7 @@ import os
 import subprocess as sp
 import sys
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -58,6 +59,7 @@ class Suite(Overlay):
         super().__init__()
         self.route = route
         self.busy = False
+        self.previews = ThreadPoolExecutor(max_workers=2)
         self.set_flags(Gio.ApplicationFlags.NON_UNIQUE)
 
     def do_activate(self):
@@ -153,6 +155,17 @@ class Suite(Overlay):
         elif a == "copy":
             self.window.get_clipboard().set(d["text"])
             self.emit_ui(notice="Copied")
+        elif a == "preview":
+            key = d["key"]
+
+            def preview():
+                try:
+                    image = desktop_tools.background_preview(key)
+                except Exception:
+                    image = ""
+                GLib.idle_add(lambda: self.emit_ui(preview=key, generation=d["generation"], image=image))
+
+            self.previews.submit(preview)
         elif a == "run" and not self.busy:
             self.busy = True
 

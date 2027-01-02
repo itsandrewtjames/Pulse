@@ -45,6 +45,25 @@ const assets = {
       await input.fill(text);
       await input.press("Enter");
     };
+    await page.goto("https://pulse.test/suite.html");
+    const backgrounds = {title:"Backgrounds", grid:true, rows:["a","b","c"].map(preview =>
+      ({preview, filename:preview+".webp", title:"Wallpaper "+preview, action:{op:"apply"}}))};
+    await receive({route:"appearance.background", view:backgrounds});
+    const requests = await events("preview");
+    assert.equal(requests.length, 2);
+    await page.keyboard.press("Tab");
+    const first = page.locator(".preview").first();
+    const frame = await first.boundingBox();
+    await receive({preview:"a", generation:requests[0].generation, image:""});
+    assert.equal((await events("preview")).length, 3);
+    assert.equal(await first.textContent(), "Preview unavailable");
+    assert.deepEqual(await first.boundingBox(),frame);
+    assert.equal(await page.locator(".entry.current :focus strong").textContent(),"Wallpaper a");
+    await receive({route:"appearance.background", view:backgrounds});
+    await receive({preview:"b", generation:requests[1].generation, image:""});
+    assert.equal(await page.locator('.preview[aria-busy=true]').count(),3);
+    await page.locator("#find").fill("c.webp");
+    assert.equal(await page.locator(".entry:visible strong").textContent(),"Wallpaper c");
     const themes = {
       title: "Themes", grid: true,
       rows: Array.from({length: 24}, (_, i) => ({

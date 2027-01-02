@@ -20,7 +20,9 @@ gi.require_version("Gdk", "4.0")
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gtk4LayerShell", "1.0")
 gi.require_version("WebKit", "6.0")
-from gi.repository import Gdk, Gio, GLib, Gtk, WebKit
+gi.require_version("Gsk", "4.0")
+gi.require_version("Graphene", "1.0")
+from gi.repository import Gdk, Gio, GLib, Graphene, Gsk, Gtk, WebKit
 from gi.repository import Gtk4LayerShell as Layer
 
 ROOT = Path(__file__).resolve().parent
@@ -255,6 +257,21 @@ def save_note(data):
     raise ValueError("Too many files with this name")
 
 
+class OverlayFrame(Gtk.Box):
+    """Clip WebKit's opaque backing surface to the launcher's 16px inner radius."""
+
+    def do_snapshot(self, snapshot):
+        child = self.get_first_child()
+        if child is None:
+            return
+        bounds = Graphene.Rect().init(0, 0, self.get_width(), self.get_height())
+        clip = Gsk.RoundedRect()
+        clip.init_from_rect(bounds, 16)
+        snapshot.push_rounded_clip(clip)
+        self.snapshot_child(child, snapshot)
+        snapshot.pop()
+
+
 class Overlay(Gtk.Application):
     mode = "chat"
     page = "index.html"
@@ -303,7 +320,17 @@ class Overlay(Gtk.Application):
         color = Gdk.RGBA()
         color.parse(read_theme().get("background", "#1a1b26"))
         web.set_background_color(color)
-        w.set_child(web)
+        style = Gtk.CssProvider()
+        style.load_from_string("window.pulse { background: transparent; box-shadow: none; }")
+        w.add_css_class("pulse")
+        Gtk.StyleContext.add_provider_for_display(
+            w.get_display(), style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+        self.frame = OverlayFrame()
+        web.set_hexpand(True)
+        web.set_vexpand(True)
+        self.frame.append(web)
+        w.set_child(self.frame)
         web.load_uri((ROOT / self.page).as_uri())
         self.watch()
         w.present()
@@ -428,20 +455,22 @@ class Chat(Overlay):
 
     def popout(self):
         previous = self.window
-        previous.set_child(None)
         previous.set_visible(False)
         if self.docked:
+            previous.set_child(None)
+            self.frame.append(self.web)
             self.window, self.docked = self.docked, None
             self.resize(self.size_mode)
             previous.destroy()
         else:
+            self.frame.remove(self.web)
             self.docked = previous
             self.window = Gtk.ApplicationWindow(
                 application=self, title="Pulse Quick Chat"
             )
             self.window.set_default_size(860, 680)
             self.window.connect("close-request", self.redock)
-        self.window.set_child(self.web)
+            self.window.set_child(self.web)
         self.window.present()
         self.web.grab_focus()
         self.emit_ui(popped=self.docked is not None)

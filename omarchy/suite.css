@@ -1,4 +1,5 @@
 body {
+  --tool-radius: 6px;
   width: min(100%, 900px);
   height: min(100dvh, 640px);
 }
@@ -24,7 +25,7 @@ body {
   background: var(--panel);
   color: var(--ink);
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: var(--tool-radius);
   appearance: none;
 }
 #find {
@@ -84,7 +85,7 @@ input[type="search"]::-webkit-search-cancel-button {
   gap: 10px;
 }
 .entry {
-  border-radius: 10px;
+  border-radius: var(--tool-radius);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -165,7 +166,7 @@ input[type="search"]::-webkit-search-cancel-button {
   max-height: 340px;
   display: block;
   margin: 8px auto;
-  border-radius: 10px;
+  border-radius: var(--tool-radius);
 }
 .buttons {
   display: flex;
@@ -190,7 +191,7 @@ input[type="search"]::-webkit-search-cancel-button {
 }
 #tools pre {
   background: var(--panel);
-  border-radius: 10px;
+  border-radius: var(--tool-radius);
   margin: 6px 10px;
   padding: 12px;
   max-height: none;
@@ -203,7 +204,7 @@ input[type="search"]::-webkit-search-cancel-button {
   margin: 5px 10px;
   padding: 10px 14px;
   background: var(--panel);
-  border-radius: 10px;
+  border-radius: var(--tool-radius);
   overflow: auto;
   max-height: 48%;
 }
@@ -265,3 +266,51 @@ kbd {
 .entry.current { outline: 2px solid var(--accent); outline-offset: -2px; }
 .entry.current > button:only-child:focus-visible { outline: none; }
 body:has(header :focus, form :focus, #confirm:not([hidden])) .entry.current { outline: none; }
+
+
+.top-actions { background: transparent; padding: 0; }
+.entry > button, .top-actions button {
+  border-radius: var(--tool-radius);
+}
+.items.backgrounds {
+  grid-template-columns: repeat(auto-fill, minmax(min(174px, 100%), 1fr));
+  gap: 8px;
+}
+.backgrounds .entry { padding: 0; overflow: hidden; }
+.backgrounds .entry > button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0;
+  padding: 0;
+  align-items: center;
+}
+.backgrounds .preview {
+  grid-column: 1 / -1;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--elevated);
+  color: var(--secondary-text);
+  font-size: 0.88rem;
+  overflow: hidden;
+}
+.backgrounds .preview img {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  min-height: 0;
+  border-radius: 0;
+}
+.backgrounds .copy { padding: 7px 10px; }
+.backgrounds strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.backgrounds .badge { padding-right: 10px; color: var(--accent); }
+.backgrounds .entry.current { position: relative; outline: none; }
+body:not(:has(header :focus, #confirm:not([hidden]))) .backgrounds .entry.current::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 2px solid var(--accent);
+  pointer-events: none;
+}

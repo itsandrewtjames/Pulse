@@ -27,7 +27,7 @@ body {
   height: min(100dvh, 574px);
   margin: 0;
   border: 1px solid var(--line);
-  border-radius: 0;
+  border-radius: 16px;
   background: var(--background);
   overflow: hidden;
 }

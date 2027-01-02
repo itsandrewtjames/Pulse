@@ -98,7 +98,15 @@ function buttons(parent, actions, primary = false) {
     b.onclick = () => go(a);
   });
 }
+// Request only two decodes at a time. Old responses must never change a new grid.
+let generation = 0, previews = new Map(), queue = [];
+function nextPreview() {
+  if (queue.length) post("preview", {key: queue.shift(), generation});
+}
 function render(q = "", index = 0) {
+  generation++;
+  previews.clear();
+  queue = [];
   const root = $("tools");
   root.replaceChildren();
   root.scrollTop = 0;
@@ -145,6 +153,8 @@ function render(q = "", index = 0) {
     node(root, "pre", view.text);
   }
   const list = node(root, "div", "", view.grid ? "items grid" : "items");
+  const backgrounds = route === "appearance.background";
+  if (backgrounds) list.classList.add("backgrounds");
   for (const r of view.rows || []) {
     const row = node(list, "div", "", "entry");
     const b = node(
@@ -154,7 +164,13 @@ function render(q = "", index = 0) {
       r.action ? "" : "info",
     );
     if (r.action) b.onclick = () => go(r.action);
-    picture(b, r.image);
+    if (backgrounds && r.preview) {
+      const frame = node(b, "span", "", "preview");
+      b.title = r.filename;
+      frame.setAttribute("aria-busy", "true");
+      previews.set(r.preview, frame);
+      queue.push(r.preview);
+    } else picture(b, r.image);
     const copy = node(b, "span", "", "copy");
     node(copy, "strong", r.title);
     for (const t of [r.subtitle, r.detail]) if (t) node(copy, "small", t);
@@ -163,6 +179,8 @@ function render(q = "", index = 0) {
     row.primary = r.action || r.actions?.[0];
     entries.push(row);
   }
+  nextPreview();
+  nextPreview();
   if (!view.query) filter();
   choose(index, index > 0);
   if (!$("bar").hidden) $("find").focus();
@@ -181,7 +199,7 @@ function filter() {
   if (view.query) return;
   const words = $("find").value.toLowerCase().trim().split(/\s+/);
   for (const r of entries)
-    r.hidden = !words.every((w) => r.textContent.toLowerCase().includes(w));
+    r.hidden = !words.every((w) => (r.textContent + " " + (r.firstChild.title || "")).toLowerCase().includes(w));
   $("tools").scrollTop = 0;
   choose(0, false);
 }
@@ -286,6 +304,18 @@ document.addEventListener("keydown", (e) => {
   }
 }, true);
 window.receive = (d) => {
+  if (d.preview) {
+    if (d.generation !== generation || !previews.has(d.preview)) return;
+    const frame = previews.get(d.preview);
+    previews.delete(d.preview);
+    frame.removeAttribute("aria-busy");
+    picture(frame, d.image);
+    const unavailable = () => { frame.textContent = "Preview unavailable"; };
+    if (frame.firstChild) frame.firstChild.onerror = unavailable;
+    else unavailable();
+    nextPreview();
+    return;
+  }
   if (d.theme)
     for (const [k, v] of Object.entries(d.theme))
       document.documentElement.style.setProperty("--" + k, v);

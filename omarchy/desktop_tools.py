@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import tomllib
 from functools import lru_cache
 from pathlib import Path
@@ -204,11 +205,21 @@ def thumbnail(path_string, modified, size):
     if size > 256 * 1024 * 1024:
         return ""
     try:
-        if path.suffix.lower() in VIDEO:
+        if path.suffix.lower() == ".webp" and shutil.which("ffmpeg"):
+            # ImageMagick's full-resolution pixel cache can exceed its limits on 4K WebP.
+            with path.open("rb") as source:
+                result = subprocess.run(
+                    ["ffmpeg", "-v", "error", "-protocol_whitelist", "pipe", "-threads", "1",
+                     "-f", "webp_pipe", "-i", "pipe:0", "-frames:v", "1", "-filter_threads", "1",
+                     "-vf", "scale=384:216:force_original_aspect_ratio=decrease",
+                     "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1"],
+                    stdin=source, capture_output=True, timeout=5,
+                )
+        elif path.suffix.lower() in VIDEO:
             if not shutil.which("ffmpeg"):
                 return ""
             args = ["ffmpeg", "-v", "error", "-protocol_whitelist", "file,pipe", "-i", str(path),
-                    "-frames:v", "1", "-vf", "scale=240:140:force_original_aspect_ratio=decrease",
+                    "-frames:v", "1", "-vf", "scale=384:216:force_original_aspect_ratio=decrease",
                     "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1"]
             result = subprocess.run(args, capture_output=True, timeout=5)
         else:
@@ -218,7 +229,7 @@ def thumbnail(path_string, modified, size):
             with path.open("rb") as source:
                 result = subprocess.run(
                     [executable, "-limit", "memory", "64MiB", "-limit", "disk", "128MiB",
-                     "-[0]", "-thumbnail", "240x140", "-strip", "jpeg:-"],
+                     "-[0]", "-thumbnail", "384x216", "-strip", "jpeg:-"],
                     stdin=source, capture_output=True, timeout=5,
                 )
         if result.returncode == 0 and result.stdout.startswith(b"\xff\xd8") and len(result.stdout) < 200000:
@@ -228,23 +239,55 @@ def thumbnail(path_string, modified, size):
     return ""
 
 
+def background_preview(key):
+    item = backgrounds().get(key)
+    if not item:
+        return ""
+    path = item[1]
+    try:
+        stat = path.stat()
+    except OSError:
+        return ""
+    root = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+    folder = root / "pulse" / "backgrounds"
+    cache = folder / key
+    stamp = f"v1:{stat.st_mtime_ns}:{stat.st_size}\n".encode()
+    try:
+        with cache.open("rb") as f:
+            if f.readline(100) == stamp:
+                data = f.read(270000)
+                if data.startswith(b"data:image/jpeg;base64,"):
+                    return data.decode("ascii")
+    except (OSError, UnicodeError):
+        pass
+    image = thumbnail(str(path), stat.st_mtime_ns, stat.st_size)
+    if image:
+        try:
+            folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(dir=folder, delete_on_close=False) as f:
+                f.write(stamp + image.encode("ascii"))
+                f.close()
+                os.replace(f.name, cache)
+        except OSError:
+            pass  # Previews still work with a read-only cache.
+    return image
+
+
 def background_view():
     items = backgrounds()
     current = roots()[1] / "background"
     selected = current.resolve() if current.exists() else None
     rows = []
     for key, (name, path) in list(items.items())[:80]:
-        try:
-            stat = path.stat()
-            image = thumbnail(str(path), stat.st_mtime_ns, stat.st_size)
-        except OSError:
-            continue
+        title = re.sub(r"^\d+[-_ ]+", "", Path(name).stem)
+        title = re.sub(r"[-_]+", " ", title).strip() or name
         rows.append({
-            "title": name, "image": image, "badge": "Current" if path == selected else "",
+            "title": title.title() if title.islower() else title,
+            "filename": name, "preview": key, "badge": "Current" if path == selected else "",
             "action": action("Set background", "apply", data={"id": key}, confirm="Set this background?"),
         })
     return view("appearance.background", grid=True, rows=rows,
-                note="Choose a background for the current theme." if rows else "No backgrounds found for the current theme.")
+                note="" if rows else "No backgrounds found for the current theme.")
 
 
 def settings_view():

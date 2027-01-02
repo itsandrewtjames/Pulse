@@ -76,6 +76,30 @@ class DesktopTests(unittest.TestCase):
             self.assertIn("error", desktop.dispatch("appearance.background", "apply", {"id": str(private)}))
             om.assert_not_called()
 
+    def test_background_previews_are_lazy_and_invalidate_on_change(self):
+        _, current, _ = desktop.roots()
+        folder = current / "theme/backgrounds"
+        folder.mkdir(parents=True)
+        (current / "theme.name").write_text("test")
+        image = folder / "01-winding-road.webp"
+        image.write_bytes(b"test")
+        with patch.dict(os.environ, XDG_CACHE_HOME=str(self.home / "cache")), patch.object(
+            desktop, "thumbnail", return_value="data:image/jpeg;base64,AAAA"
+        ) as decode:
+            row = desktop.background_view()["rows"][0]
+            self.assertEqual(row["title"], "Winding Road")
+            self.assertEqual(desktop.background_preview(str(image)), "")
+            decode.assert_not_called()
+            key = row["preview"]
+            for _ in range(2):
+                self.assertEqual(desktop.background_preview(key), decode.return_value)
+            self.assertEqual(decode.call_count, 1)
+            image.write_bytes(b"new version")
+            desktop.background_preview(key)
+            self.assertEqual(decode.call_count, 2)
+            image.unlink()
+            self.assertEqual(desktop.background_preview(key), "")
+
     def test_wifi_password_uses_stdin_and_never_returns_in_errors(self):
         network = {"ssid": "Cafe: Guest", "security": "WPA2", "known": False}
         def command(*args, **kwargs):
