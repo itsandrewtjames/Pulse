@@ -935,7 +935,7 @@ static bool draw_scene(BloodcastGpu *g, const BloodcastFrame *f) {
 
 // The shadow of a window: its blur and strength, the dark line around, and how far down it lies.
 static void shade_of(const BloodcastLook *l, float out[4]) {
-    const float search[] = {15.0f, l->light ? 0.25f : 0.303f, l->light ? 0.276f : 0.851f, 4.0f}, rests[] = {15.1f, l->light ? 0.218f : 0.45f, search[2], 7.05f};
+    const float search[] = {15.0f, l->light ? 0.25f : 0.303f, 0.0f, 4.0f}, rests[] = {15.1f, l->light ? 0.218f : 0.45f, l->light ? 0.276f : 0.851f, 7.05f};
     const float front[] = {38.6f, l->light ? 0.30f : 0.62f, l->light ? 0.276f : 0.97f, 17.0f};
     memcpy(out, !l->settings ? search : l->rests ? rests : front, sizeof search);
 }

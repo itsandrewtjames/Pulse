@@ -214,6 +214,12 @@ priv fn turn_show(mut s: State, mut p: PaletteWindow) needs { ui.WindowHost, Nat
 priv fn turn_settings(mut s: State, mut p: PaletteWindow, mut panes: Vec<SettingsWindow>) needs { ui.WindowHost, Native, std.sys.Clock } {
     if s.pane.show {
         s.pane.show = false
+        if s.os is .Linux && !s.sandbox {
+            if p.visible { p.hide(mut s) }
+            let run = Native.run(0u64, 0u64, "pulse-tools settings")
+            if run > 0u64 { started(mut s, run, "Settings", .BuiltIn) }
+            return
+        }
         if !p.visible {
             // It opens where the palette would.
             if !s.pane.open { p.place(s) }

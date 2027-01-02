@@ -318,10 +318,15 @@ class Overlay(Gtk.Application):
         web.connect("context-menu", lambda *_: True)
         web.connect("decide-policy", self.navigation)
         color = Gdk.RGBA()
-        color.parse(read_theme().get("background", "#1a1b26"))
+        background = read_theme().get("background", "#1a1b26")
+        color.parse(background)
         web.set_background_color(color)
         style = Gtk.CssProvider()
-        style.load_from_string("window.pulse { background: transparent; box-shadow: none; }")
+        # Hyprland needs a painted first frame before WebKit has content.
+        # Match the native clip so the backing never fills the corners.
+        style.load_from_string(
+            f"window.pulse {{ background: {background}; border-radius: 16px; box-shadow: none; }}"
+        )
         w.add_css_class("pulse")
         Gtk.StyleContext.add_provider_for_display(
             w.get_display(), style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION

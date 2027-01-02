@@ -594,13 +594,21 @@ priv fn draw_foot(s: State, mut v: ui.View<Msg>, k: Inks, open: f32) {
     // A key at its end lies as far from the round end as from the sides.
     let keys_st = v.style(ui.Style { radius: FLOAT_RADIUS, pad: ui.Insets { left: (PILL_H - CAP_D) / 2.0, right: ROW_PAD }, ..glass_base })
     let button_pill_st = v.style(ui.Style { radius: FLOAT_RADIUS, pad: ui.Insets.xy(ROW_PAD, 0.0), hover_bg: .Some(ink_of(k.base, 0.020, 0.07)), pressed_bg: .Some(ink_of(k.base, 0.05, 0.14)), ..glass_base })
+    // Use the same solid surface as the keycaps so the Linux glass pass cannot square the corners.
+    let status_st = if s.os is .Linux { v.style(ui.Style {
+        radius: 8.0
+        bg: .Some(ui.Color.mix_srgb(ui.Color.from_rgb(s.pane.background, 1.0), k.ink, 0.07))
+        pad: ui.Insets.xy(ROW_PAD, 0.0)
+        overlay: true
+        blocks_input: false
+    }) } else { pill_st }
     let say_st = v.style(ui.Style { font: word_font, color: .Some(if s.status_bad { red } else { k.title }) })
     v.stack("foot", ui.Box { w: .Fill, h: .Fixed { pt: FOOTER_H } }) { mut v =>
         if strip_h(s) == FOOTER_H { miss(mut v) }
         v.row("footer", ui.Box { w: .Fill, h: .Fixed { pt: FOOTER_H }, align: .Center, style: v.style(ui.Style { overlay: s.os is .Linux, opacity: covered(open) }), pad: ui.Insets { left: EDGE, right: EDGE } }) { mut v =>
             if s.os is .Linux { footer_tools(mut v, s) }
             if s.status.len() > 0u64 {
-                v.row("say", ui.Box { w: .Hug, h: .Fixed { pt: PILL_H }, align: .Center, style: pill_st }) { mut v =>
+                v.row("say", ui.Box { w: .Hug, h: .Fixed { pt: PILL_H }, align: .Center, style: status_st }) { mut v =>
                     words(mut v, "words", fit(mut v, said_status(s), word_font, if s.os is .Linux { 540.0 } else { 580.0 }), word_font, say_st)
                 }
             } else {
