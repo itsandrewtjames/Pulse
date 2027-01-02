@@ -164,12 +164,17 @@ static const char *kept_folder(void) {
     return folder;
 }
 
-static char *kept_path(const char *path, const char *theme, size_t side) {
+static char *kept_path(const char *path, const char *theme, const char *file, size_t side) {
     struct stat st;
     if (stat(path, &st)) return NULL;
     uint64_t h = mix(0xCBF29CE484222325u, path, strlen(path));
     h = mix(h, theme, strlen(theme) + 1);
     h = mix(h, &st.st_mtim, sizeof st.st_mtim);
+    // A theme can replace artwork without touching the app's desktop entry.
+    if (stat(file, &st)) return NULL;
+    h = mix(h, file, strlen(file));
+    h = mix(h, &st.st_ino, sizeof st.st_ino);
+    h = mix(h, &st.st_ctim, sizeof st.st_ctim);
     return bloodcast_format("%s/%016llx-%zu", kept_folder(), (unsigned long long)h, side);
 }
 
@@ -203,14 +208,17 @@ static uint64_t file_icon(const char *name, size_t side, uint8_t *out) {
         begin(key, box, NULL, logo, sizeof logo);
         return LATER;
     }
-    char *keep_at = strstr(name, ".desktop") ? kept_path(name, theme, side) : NULL;
-    if (kept(keep_at, out, need)) return free(keep_at), side;
     bloodcast_theme_without_drawings(again);
     char *file = icon_of(name, theme, (int)side);
     bloodcast_theme_without_drawings(false);
     if (!file) {
-        free(keep_at);
         return bloodcast_glyph("info", (float)side * 0.6f, 1, 0x88888E, side, false, out) ? side : 0;
+    }
+    char *keep_at = NULL;
+    if (strstr(name, ".desktop")) {
+        bloodcast_watch_icon(file);
+        keep_at = kept_path(name, theme, file, side);
+        if (kept(keep_at, out, need)) return free(keep_at), free(file), side;
     }
     m = begin(key, box, file, NULL, 0);
     m->light = strstr(file, "-symbolic.") != NULL;

@@ -5,6 +5,7 @@
 #include "window.h"
 #include <limits.h>
 #include <unistd.h>
+#include <sys/inotify.h>
 
 // --- Which theme
 
@@ -77,6 +78,24 @@ const char *bloodcast_icon_theme(void) {
     return name;
 }
 
+// Check for in-place updates and atomic replacements when the launcher reopens.
+// A single nonblocking read avoids polling every application on each keystroke.
+static int icon_events = -1;
+
+void bloodcast_watch_icon(const char *file) {
+    if (icon_events < 0) icon_events = inotify_init1(IN_CLOEXEC | IN_NONBLOCK);
+    if (icon_events >= 0) inotify_add_watch(icon_events, file, IN_CLOSE_WRITE | IN_MOVE_SELF | IN_DELETE_SELF);
+}
+
+static bool artwork_changed(void) {
+    if (icon_events < 0) return false;
+    char events[4096];
+    if (read(icon_events, events, sizeof events) <= 0) return false;
+    close(icon_events);
+    icon_events = -1;
+    return true;
+}
+
 void bloodcast_check_icons(void) {
     look_again = true;
     bloodcast_wake_loop();
@@ -87,7 +106,8 @@ uint64_t bloodcast_icons_outdated(void) {
     char *found = find();
     if (!found) return 0;
     look_again = false;
-    if (!strcmp(found, name)) return free(found), 0;
+    bool changed = artwork_changed();
+    if (!strcmp(found, name)) return free(found), changed;
     use(found);
     return 1;
 }
