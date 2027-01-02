@@ -537,7 +537,11 @@ function addMessage(message, index, streaming = false) {
   const head = el(article, "div", "", "message-head");
   head.append(icon(message.role === "assistant" ? "pulse" : "user"));
   el(head, "span", message.role === "assistant" ? "Pulse" : "You");
+  if (streaming && !message.content) {
+    el(head, "span", "Thinking…", "thinking").setAttribute("role", "status");
+  }
   if (message.role === "assistant" && message.model) el(head, "small", message.model, "message-model");
+  let turn = article;
   if (message.role === "assistant") {
     article.append(markdown(message.content, message));
   } else {
@@ -552,10 +556,11 @@ function addMessage(message, index, streaming = false) {
       const contexts = el(article, "div", "", "message-actions");
       for (const context of message.contexts) btn(contexts, context.name, () => inspectContext(context), "context");
     }
-    if (message.content) el(article, "div", message.content, "user-text");
+    turn = el(article, "div", "", "user-turn");
+    if (message.content) el(turn, "div", message.content, "user-text");
   }
   if (!streaming) {
-    const actions = el(article, "div", "", "message-actions");
+    const actions = el(turn, "div", "", "message-actions");
     const add = (label, action, symbol) => {
       const b = btn(actions, label, null, symbol, action !== "compare"); b.dataset.action = action; return b;
     };
@@ -582,10 +587,6 @@ function renderConversation() {
   current.messages.forEach((message, i) => addMessage(message, i));
   if (job?.chat === current) {
     job.article = addMessage(job.message, current.messages.length, true);
-    if (!job.message.content) {
-      const status = el(job.article, "p", "Thinking…", "empty-note");
-      status.setAttribute("role", "status");
-    }
   }
   scrollBottom();
   if (!$("chat-search").hidden) searchConversation(false);

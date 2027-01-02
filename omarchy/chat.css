@@ -107,6 +107,8 @@ svg {
 .row input { min-width: 0; width: 100%; padding: 5px; }
 .history-empty, .empty-note { color: var(--secondary-text); padding: 8px; font-size: .9rem; }
 #main {
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-width: 0;
   min-height: 0;
@@ -117,7 +119,19 @@ svg {
   outline: none;
 }
 #main:empty { padding: 0; }
-article { overflow-wrap: anywhere; margin: 0 0 14px; }
+/* Only spare height goes above the thread. Long threads scroll in reading order. */
+#main > article:first-child { margin-top: auto; }
+article { flex: none; overflow-wrap: anywhere; margin: 0 0 20px; }
+article[data-role=user] { margin-bottom: 10px; }
+article[data-role=user]:not(:last-child) [data-action=retry] { display: none; }
+.message-head .thinking { color: var(--secondary-text); font-weight: 400; }
+.message-head:has(.thinking) { margin-bottom: 0; }
+.user-turn { display: flex; align-items: center; justify-content: flex-start; flex-direction: row-reverse; gap: 6px; }
+.user-turn .user-text { margin-left: 0; min-width: 0; }
+.user-turn .message-actions { margin-top: 0; flex: none; }
+@media (max-width: 510px) {
+  .user-turn { flex-wrap: wrap; gap: 2px; }
+}
 article:last-child { margin-bottom: 0; }
 .message-head > span { flex: none; }
 .message-head { gap: 8px; margin-bottom: 5px; font-size: .94rem; font-weight: 600; color: var(--ink); }

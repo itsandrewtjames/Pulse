@@ -225,6 +225,29 @@ const assets = {
     const branches = (await events("save")).at(-1).chats;
     assert(branches.some((c) => c.messages.some((m) => m.content === "Edited question")));
     assert(branches.some((c) => c.messages.some((m) => m.content === "Compare this answer")));
+    await page.goto("https://pulse.test/index.html");
+    await receive({ signed: true, chats: [], preferences: { provider: "codex" } });
+    await enter("poing");
+    for (const width of [760, 390, 320]) {
+      await page.setViewportSize({ width, height: 500 });
+      const status = await page.locator("#main [role=status]").boundingBox();
+      const prompt = await page.locator(".user-text").boundingBox();
+      const composer = await page.locator("#composer").boundingBox();
+      assert(status.y > prompt.y && status.y - prompt.y - prompt.height < 25);
+      assert(composer.y - status.y - status.height < 30);
+    }
+    const transcript = page.locator("#main");
+    const longReply = "A long response.\n\n".repeat(50);
+    await receive({ delta: longReply });
+    await page.locator("#main [role=status]").waitFor({ state: "detached" });
+    assert(await transcript.evaluate(n => n.scrollHeight > n.clientHeight &&
+      n.scrollHeight - n.scrollTop - n.clientHeight < 2));
+    await transcript.evaluate(n => n.scrollTop = 0);
+    await receive({ delta: "Final line" });
+    await page.getByText("Final line", { exact: true }).waitFor({ state: "attached" });
+    assert.equal(await transcript.evaluate(n => n.scrollTop), 0);
+    await receive({ reply: longReply + "Final line" });
+    assert.equal(await transcript.evaluate(n => n.scrollTop), 0);
     assert.deepEqual(errors, []);
     console.log(
       "Passed auth, recovery, queue, privacy, drafts, commands, branches, search, history, export and presets",
