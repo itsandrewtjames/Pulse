@@ -11,7 +11,7 @@ function node(parent, tag, text, cls) {
   parent.append(n);
   return n;
 }
-let selected = false;
+let selected = false, beforeConfirm = null;
 let view = {},
   route = "home",
   stack = [],
@@ -34,6 +34,7 @@ function inputs() {
 function go(a, confirmed = false, replace = false) {
   if (!a || busy || pending) return;
   if (a.confirm && !confirmed) {
+    beforeConfirm = document.activeElement;
     pending = a;
     $("question").textContent = a.confirm;
     $("apply").textContent = a.label || "Confirm";
@@ -68,7 +69,7 @@ function choose(i, scroll = true) {
   const r = rows[active];
   if (r) {
     r.classList.add("current");
-    if (scroll) r.scrollIntoView({ block: "nearest" });
+    if (scroll) r.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
   $("status").textContent = busy
     ? "Working…"
@@ -163,13 +164,13 @@ function render(q = "", index = 0) {
     entries.push(row);
   }
   if (!view.query) filter();
-  choose(index, false);
+  choose(index, index > 0);
   if (!$("bar").hidden) $("find").focus();
   else (root.querySelector("[data-field]") || root).focus();
   if (view.refresh)
     timer = setTimeout(
       () => {
-        if (!pending && !busy && !root.querySelector("[data-field]:focus"))
+        if (!pending && !busy && !root.querySelector(":focus"))
           go({ route }, false, true);
       },
       Math.max(1, view.refresh) * 1000,
@@ -181,6 +182,7 @@ function filter() {
   const words = $("find").value.toLowerCase().trim().split(/\s+/);
   for (const r of entries)
     r.hidden = !words.every((w) => r.textContent.toLowerCase().includes(w));
+  $("tools").scrollTop = 0;
   choose(0, false);
 }
 function cancel() {
@@ -190,7 +192,11 @@ function cancel() {
     $("bar").inert =
     document.querySelector("header").inert =
       false;
-  ($("bar").hidden ? $("tools") : $("find")).focus();
+  const target = beforeConfirm?.isConnected ? beforeConfirm : $("find");
+  beforeConfirm = null;
+  target.focus({ preventScroll: true });
+  choose(active);
+
 }
 function back() {
   if (pending) return cancel();
@@ -214,13 +220,47 @@ $("apply").onclick = () => {
 $("home").onclick = () => go({ route: "home" });
 $("reload").onclick = () => go({ route }, false, true);
 $("find").oninput = filter;
+$("tools").addEventListener("focusin", (e) => {
+  const row = e.target.closest(".entry");
+  if (!row) return;
+  selected = true;
+  choose(entries.filter(r => !r.hidden).indexOf(row));
+});
+function move(e) {
+  const rows = entries.filter(r => !r.hidden);
+  const grid = view.grid && rows.length;
+  if (!rows.length || (!e.target.closest(".entry") && e.target !== $("find") && e.target !== $("tools"))) return;
+  const horizontal = e.key === "ArrowLeft" || e.key === "ArrowRight";
+  if (horizontal && (!grid || (e.target === $("find") && e.target.value))) return;
+  e.preventDefault();
+  const columns = grid ? getComputedStyle(rows[0].parentElement).gridTemplateColumns.split(" ").length : 1;
+  const step = horizontal ? 1 : columns;
+  const next = active + (["ArrowDown", "ArrowRight"].includes(e.key) ? step : -step);
+  if (next < 0 || next >= rows.length) {
+    if (e.key === "ArrowUp" && !$("bar").hidden) $("find").focus();
+    return;
+  }
+  selected = true;
+  choose(next);
+  if (e.target !== $("find") || grid) {
+    const button = rows[next].querySelector("button:enabled");
+    (button || $("find")).focus({ preventScroll: true });
+  }
+}
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     e.preventDefault();
     back();
     return;
   }
-  if (pending || busy) return;
+  if (pending) {
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
+      e.preventDefault();
+      $(e.target === $("apply") ? "cancel" : "apply").focus();
+    }
+    return;
+  }
+  if (busy || e.isComposing) return;
   if (e.ctrlKey && ["k", "r"].includes(e.key)) {
     e.preventDefault();
     $(e.key === "k" ? "home" : "reload").click();
@@ -233,10 +273,8 @@ document.addEventListener("keydown", (e) => {
     }
     return;
   }
-  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-    e.preventDefault();
-    selected = true;
-    choose(active + (e.key === "ArrowDown" ? 1 : -1));
+  if (["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+    move(e);
   } else if (e.key === "Enter" && !e.target.closest("button")) {
     e.preventDefault();
     if (view.query && !selected && e.target === $("find"))

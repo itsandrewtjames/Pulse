@@ -3,6 +3,7 @@ const { chromium } = require("playwright-core");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const assets = {
+  "focus.js": "focus.js",
   "suite.html":"suite.html", "suite.js":"suite.js", "suite.css":"suite.css",
   "marked.umd.js": "node_modules/marked/lib/marked.umd.js",
   "purify.min.js": "node_modules/dompurify/dist/purify.min.js",
@@ -44,6 +45,41 @@ const assets = {
       await input.fill(text);
       await input.press("Enter");
     };
+    const themes = {
+      title: "Themes", grid: true,
+      rows: Array.from({length: 24}, (_, i) => ({
+        title: "Theme " + i,
+        action: {label: "Apply", op: "apply", data: {i}, confirm: "Apply theme?"}
+      }))
+    };
+    for (const width of [900, 620, 390]) {
+      await page.goto("https://pulse.test/suite.html");
+      await page.setViewportSize({width, height: 500});
+      await receive({route:"appearance.theme",view:themes,replace:true});
+      const columns = await page.locator(".grid").evaluate(el => getComputedStyle(el).gridTemplateColumns.split(" ").length);
+      const key = k => page.keyboard.press(k);
+      await key("Tab");
+      await key("ArrowDown");
+      assert.equal(await page.locator(".entry.current :focus strong").textContent(), "Theme " + columns);
+      for (let n=0;n<12;n++) await key("Tab");
+      await key("Shift+Tab");
+      const chosen = columns + 11;
+      const card = page.locator(".entry.current");
+      assert.equal(await card.locator(":focus strong").textContent(), "Theme " + chosen);
+      assert(await card.evaluate(el => {
+        const box=el.getBoundingClientRect(), frame=document.querySelector("#tools").getBoundingClientRect();
+        return box.top>=frame.top-1 && box.bottom<=frame.bottom+1;
+      }));
+      await key("Enter");
+      assert(await page.locator("#cancel:focus").count());
+      await key("Shift+Tab");
+      assert(await page.locator("#apply:focus").count());
+      await key("Tab");
+      await key("Escape");
+      assert.equal(await card.locator(":focus strong").textContent(), "Theme " + chosen);
+      assert.equal((await events("run")).length,0);
+    }
+    await page.setViewportSize({width:800,height:574});
     await page.goto("https://pulse.test/suite.html");
     await receive({start:"home"});
     assert.equal((await events("run")).at(-1).route,"home");
@@ -80,6 +116,20 @@ const assets = {
       assert(await page.locator("#actions").isVisible());
     }
     await page.setViewportSize({width:760,height:500});
+    await page.keyboard.press("Control+k");
+    const search = page.locator("#popover .popover-search");
+    const top = (await search.boundingBox()).y;
+    await page.keyboard.press("ArrowDown");
+    const highlighted = await page.locator("#popover [aria-selected=true]").textContent();
+    await page.keyboard.press("Tab");
+    assert.equal(await page.locator("#popover :focus").textContent(), highlighted);
+    for (let i = 0; i < 11; i++) await page.keyboard.press("Tab");
+    assert.equal(await page.locator("#popover [aria-selected=true]:focus").count(),1);
+    await page.keyboard.press("ArrowDown");
+    assert.equal(await page.locator("#popover [aria-selected=true]:focus").count(),1);
+    assert.equal((await search.boundingBox()).y,top);
+    assert.equal(await page.locator("#popover").evaluate(el=>el.scrollTop),0);
+    await page.keyboard.press("Escape");
     await page.keyboard.press("Control+h");
     assert(await page.locator("#filter").isVisible());
     await page.keyboard.press("Control+h");

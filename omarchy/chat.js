@@ -931,6 +931,8 @@ function popupShell(title, kind) {
   const panel = $("popover");
   panel.replaceChildren();
   panel.hidden = false;
+  panel.scrollTop = 0;
+  panel.classList.remove("choices");
   const head = el(panel, "div", "", "popover-head");
   el(head, "strong", title);
   btn(head, "Close " + title, closePopup, "close", true, "icon-button");
@@ -939,6 +941,7 @@ function popupShell(title, kind) {
 }
 function showChoices(title, items, options = {}) {
   const panel = popupShell(title, options.kind || "choices");
+  panel.classList.add("choices");
   if (options.search) {
     popupSearch = el(panel, "input", "", "popover-search");
     popupSearch.placeholder = "Search actions";
@@ -948,12 +951,13 @@ function showChoices(title, items, options = {}) {
   const list = el(panel, "div", "", "popover-list");
   list.setAttribute("role", "listbox");
   fillChoices(items, list, options.filter || "");
-  if (popupSearch) popupSearch.focus();
+  if (popupSearch) popupSearch.focus({ preventScroll: true });
   else if (options.kind === "inline") input.focus();
   else popupItems[0]?.focus();
 }
 function fillChoices(items, list, term) {
   list.replaceChildren();
+  list.scrollTop = 0;
   popupItems = []; selected = 0;
   const query = (term || "").trim().toLowerCase();
   for (const item of items) {
@@ -961,6 +965,10 @@ function fillChoices(items, list, term) {
     const b = btn(list, item.label, () => item.run(), item.icon || "");
     b.setAttribute("role", "option");
     if (item.hint) el(b, "small", item.hint);
+    b.onfocus = () => {
+      selected = popupItems.indexOf(b);
+      markChoice();
+    };
     popupItems.push(b);
   }
   if (!popupItems.length) el(list, "p", "No matching actions.", "empty-note");
@@ -1243,12 +1251,24 @@ document.addEventListener("keydown", (e) => {
   if (popup && e.key === "Escape") {
     e.preventDefault(); e.stopPropagation(); closePopup(); input.focus(); return;
   }
+  if (popup && !popupItems.length && ["ArrowUp", "ArrowDown"].includes(e.key) &&
+      !e.target.matches("input, textarea, select")) {
+    const buttons = [...$("popover").querySelectorAll(".popover-list button:enabled")];
+    if (buttons.length) {
+      e.preventDefault();
+      const i = buttons.indexOf(e.target);
+      const next = e.key === "ArrowDown" ? i + 1 : (i < 0 ? -1 : i - 1);
+      buttons[(next + buttons.length) % buttons.length].focus();
+      return;
+    }
+  }
   if (popup && popupItems.length && (e.target === input || e.target === popupSearch || $("popover").contains(e.target))) {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault(); e.stopPropagation();
       selected = (selected + (e.key === "ArrowDown" ? 1 : -1) + popupItems.length) % popupItems.length;
       markChoice(); popupItems[selected].scrollIntoView({ block: "nearest" });
-      if (popupItems.includes(e.target)) popupItems[selected].focus(); return;
+      if (e.target !== input && e.target !== popupSearch) popupItems[selected].focus();
+      return;
     }
     if (e.key === "Enter" && (e.target === input || e.target === popupSearch)) {
       e.preventDefault(); e.stopPropagation(); popupItems[selected]?.click(); return;
@@ -1389,7 +1409,7 @@ function receive(data) {
       post("models", { provider: effectiveProvider() });
     if (signed && !settingsOpen && !popup) input.focus();
   }
-  if (data.focus) input.focus();
+  if (data.focus && !popup && !settingsOpen) input.focus();
   if (data.stopped && auth) {
     auth = ""; deviceCode = ""; renderQueue(); openAccount(); return;
   }
